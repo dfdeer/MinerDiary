@@ -58,7 +58,8 @@ const shot = process.argv[2];
     const r = await page.evaluate(() => { const up = bfs(26, 15, (x, y) => x === 23 && y === 12), dn = bfs(26, 15, (x, y) => x === 29 && y === 18); return { up, dn }; });
     ok(r.up.length === 6 && r.up[0][0] === 26 && r.up[0][1] === 14 && r.up[2][1] === 12 && r.dn.length === 6 && r.dn[0][0] === 26 && r.dn[0][1] === 16 && r.dn[2][1] === 18, `위로 갈 땐 오른쪽 위, 아래로 갈 땐 왼쪽 아래를 먼저 걷고 걸음 수는 같음 (${JSON.stringify(r)})`);
   }
-  // 대장간은 첫 화면에서 일(용광로, 곡괭이, 날 세우기, 장신구, 합치기, 도구)을 고름 (기획 75번)
+  // 대장간은 첫 화면에서 일(용광로, 곡괭이, 장신구, 합치기, 도구)을 고름 (기획 75번, 97번)
+  const hitQ = async pg => { for (let k = 0; k < 3; k++) await pg.evaluate(() => new Promise(r => { const f = () => { const n = window.MinerDiary.needle(); if (n !== null && Math.abs(n - .5) < .03) { document.querySelector('#sheet [data-a="strike"]').click(); r(); } else requestAnimationFrame(f); }; f(); })); await pg.waitForSelector('#sheet h2:has-text("대장장이")', { timeout: 3000 }); };
   const smithy = async tab => { await visit('smithy', `#sheet [data-a="smTab"][data-o="${tab}"]`); await page.click(`#sheet [data-a="smTab"][data-o="${tab}"]`); };
   await page.evaluate(() => window.MinerDiary.speed(10));
 
@@ -339,10 +340,10 @@ const shot = process.argv[2];
   ok(await page.evaluate(([x, y]) => window.MinerDiary.fcell(x, y), bz) === 'B' && await page.evaluate(() => window.MinerDiary.power()) === 10, '깊은 숲 앞엔 큰 바위, 낡은 곡괭이 파워는 10');
   { const p = await page.evaluate(([x, y]) => window.MinerDiary.forestSpot(x, y), bz); await page.mouse.click(p.x, p.y); await page.waitForTimeout(80); await page.waitForFunction(() => !window.MinerDiary.hero().moving, null, { timeout: 20000 }); await page.waitForTimeout(100); }
   ok(await page.evaluate(([x, y]) => window.MinerDiary.fcell(x, y), bz) === 'B' && (await page.textContent('#toast')).includes('파워 30'), '파워가 모자라면 「파워 30 필요」로 안 깨짐');
-  await page.evaluate(() => { S.sharp = 5; });
+  await page.evaluate(() => { S.pick = 2; });   // 철 곡괭이 파워 45
   { const p = await page.evaluate(([x, y]) => window.MinerDiary.forestSpot(x, y), bz); await page.mouse.click(p.x, p.y); await page.waitForTimeout(80); await page.waitForFunction(() => !window.MinerDiary.hero().moving, null, { timeout: 20000 }); await page.waitForTimeout(100); }
   ok(await page.evaluate(([x, y]) => window.MinerDiary.fcell(x, y), bz) === 'g' && (await st()).forestOpen[1] === 1, '파워 30이 되면 큰 바위를 깨고 깊은 숲이 열림 (다음 날에도 열려 있음)');
-  await page.evaluate(() => { S.sharp = 0; });
+  await page.evaluate(() => { S.pick = 0; });
   // 10-2c. 곁가지 숲: 버섯 골짜기(가시덤불은 낫으로), 호숫가 숲(낚시)
   ok(await page.evaluate(() => [window.MinerDiary.fcell(40, 2), window.MinerDiary.fcell(40, 3), window.MinerDiary.fcell(24, FH - 3)].join('')) === 'oqo', '깊은 숲 위에 버섯 골짜기 입구(가시덤불), 오래된 숲 아래에 호숫가 숲 입구');
   await page.evaluate(() => { S.forest.mons = []; for (let y = 1; y <= S.forest.ey; y++) for (let x = 39; x <= 41; x++) S.forest.seen[fI(x, y)] = 1; });   // 밤이면 깊은 숲 늑대가 끼어드니 이 시험에선 치움
@@ -500,12 +501,10 @@ const shot = process.argv[2];
   ok(s.pick === 1 && !P(s, 'copperBar') && s.gold === gP - 200 + 50, '구리 주괴 5개와 🪙200으로 구리 곡괭이 (퀘스트 보상 🪙50)');
   ok(s.pickQ >= 1, `가운데를 맞춰 두드리면 품질이 오름 (${['보통', '좋음', '최상'][s.pickQ]})`);
   ok(await page.evaluate(() => window.MinerDiary.maxFloor()) === 7 && (await quest()).includes('다리'), '구리 곡괭이로 깊이 7까지, 다음 퀘스트 「강가 다리 고치기」');
-  // 13-0x. 날 세우기: 곡괭이 파워 +4
-  const pw0 = await page.evaluate(() => { S.inv.copperBar = 3; S.gold += 100; showSmithy('sharp'); return window.MinerDiary.power(); });
-  await page.click('#sheet [data-a="sharp"]');
-  ok((await st()).sharp === 1 && await page.evaluate(() => window.MinerDiary.power()) === pw0 + 4 && (await page.textContent('#sheet .pkcard')).includes(`파워 ${pw0 + 4}`) && await page.locator('#sheet .pips i.on').count() === 1, `대장간 날 세우기로 곡괭이 파워 +4 (${pw0} 다음 ${pw0 + 4}), 눈금 한 칸`);
+  // 13-0x. 날 세우기는 없어지고 곡괭이 강화 한 줄로 (기획 97번)
+  ok(await page.evaluate(() => { showSmithy(); return !document.querySelector('#sheet [data-o="sharp"]'); }), '대장간에 날 세우기 칸 없음 (곡괭이 강화 한 줄)');
   await page.evaluate(() => showSmithy('tool'));
-  ok(await page.locator('#sheet [data-a="craft"][data-o="sickle"]').count() === 1 && await page.locator('#sheet [data-a="sharp"]').count() === 0, '도구 화면에서 낫을 만들 수 있고, 날 세우기는 따로');
+  ok(await page.locator('#sheet [data-a="craft"][data-o="sickle"]').count() === 1, '도구 화면에서 낫을 만들 수 있음');
   await page.click('#sheet [data-a="close"]');
 
   // 13-0c. 강가 다리 고치기, 낚싯대, 낚시 세 번 (찌가 잠길 때 당김). 시장과 밭이 강 건너라 다리가 먼저 (기획 67번)
@@ -985,69 +984,24 @@ const shot = process.argv[2];
     ok(dq.t0 === '깊이 40 기록' && dq.t1 === '깊이 50 기록' && dq.dg === 4000 && dq.end === 40, `엔딩 뒤엔 깊이 10마다 기록 퀘스트가 이어짐 (${JSON.stringify(dq)})`);
   }
 
-  // 13-3. 곡괭이 조합 (기획 71번): 자루와 추가 재료, 금 곡괭이 다음 특수 곡괭이와 도감, 곡괭이질 빠르기
+  // 13-3. 곡괭이 전직과 강화 (기획 97번): 금 곡괭이 다음 5강에서 보석으로 길을 고르고, 강화는 주괴와 내 길 보석, 길을 바꾸면 길 효과만 처음부터
   {
-    const sp0 = await page.evaluate(() => { closeSheet(); S.pick = 3; S.pickQ = 0; S.pk = { handle: 'wood', adds: [], head: null, sp: null }; const s0 = swingSpd();
-      Object.assign(S.inv, { goldBar: 5, oldwood: 2, fiber: 5, coal: 3, rubyGem: 5, bone: 3, ruby: 1, manastone: 1 }); S.gold += 9000; renderHud(); return s0; });
+    await page.evaluate(() => { closeSheet(); S.pick = 4; S.pickQ = 0; S.path = null; S.pathLv = 0; S.plus = 0; Object.assign(S.inv, { rubyGem: 6, sapphireGem: 4, goldBar: 9, ironBar: 9 }); S.gold += 20000; renderHud(); });
     await smithy('pick');
-    await page.click('#sheet [data-a="forge"]');
-    ok(await page.locator('#sheet .drawer').count() === 0 && await page.locator('#sheet .bslot[data-o="a1"]').count() === 1 && await page.locator('#sheet canvas[data-pick]').count() === 1 && (await page.textContent('#sheet .stats3')).includes('빠르기'), '곡괭이 공방: 작업대 가운데 곡괭이 그림과 둘레 칸, 세기 막대, 금 곡괭이부터 재료칸 둘 (기획 73번)');
-    await page.click('#sheet [data-a="fslot"][data-o="handle"]');
-    const hl = await page.evaluate(() => { const ids = [...document.querySelectorAll('#sheet .drawer [data-k="handle"]')].map(b => b.dataset.o); return { t: ids.join(), ok: ids.includes('oldwood') && ids.includes('bone') && ids.every(id => !HANDLES[id].k || have(HANDLES[id].item) > 0) && Object.keys(HANDLES).every(id => ids.includes(id) || have(HANDLES[id].item) === 0) }; });
-    ok(hl.ok, `자루칸을 누르면 아래에서 가진 자루만 목록으로 (${hl.t})`);
-    ok(await page.evaluate(() => { sheet.scrollTop = 9999; const h = document.querySelector('#sheet > header').getBoundingClientRect(), sh = sheet.getBoundingClientRect(); return h.top >= sh.top - 1 && h.top < sh.top + 30; }), '목록이 올라와 창 안이 스크롤돼도 제목 줄과 닫기 단추는 맨 위에 그대로');
-    await page.click('#sheet [data-a="fsel"][data-k="handle"][data-o="oldwood"]');
-    ok(await page.locator('#sheet .drawer').count() === 0, '고르면 목록이 닫히고 칸에 들어감');
-    await page.click('#sheet [data-a="fslot"][data-o="a0"]');
-    await page.click('#sheet [data-a="fsel"][data-k="add"][data-o="fiber"]');
-    await page.click('#sheet [data-a="fslot"][data-o="a1"]');
-    await page.click('#sheet [data-a="fsel"][data-k="add"][data-o="coal"]');
-    await page.click('#sheet [data-a="forgeGo"]');
-    for (let k = 0; k < 3; k++) {
-      await page.evaluate(() => new Promise(r => { const f = () => { const n = window.MinerDiary.needle(); if (n !== null && Math.abs(n - .5) < .03) { document.querySelector('#sheet [data-a="strike"]').click(); r(); } else requestAnimationFrame(f); }; f(); }));
-    }
-    await page.waitForSelector('#sheet h2:has-text("대장장이")', { timeout: 3000 });
-    const r1 = await page.evaluate(() => ({ pick: S.pick, h: S.pk.handle, a: S.pk.adds.slice().sort().join(), spd: swingSpd(), oldwood: have('oldwood'), fiber: have('fiber') }));
-    ok(r1.pick === 4 && r1.h === 'oldwood' && r1.a === 'coal,fiber' && Math.abs(r1.spd - sp0 - .1 - .1 - .08) < 1e-9 && !r1.oldwood && !r1.fiber, `고목 자루와 풀실로 곡괭이질 빠르기가 오름 (${Math.round((1 + r1.spd) * 100)}%, 품질 최상 +10%)`);
-    await smithy('pick');
-    await page.click('#sheet [data-a="codex"]');
-    ok((await page.textContent('#sheet')).includes('0/8') && (await page.locator('#sheet .card.unk').count()) === 8, '금 곡괭이 다음엔 특수 곡괭이 만들기와 그림자 카드 여덟 장의 도감');
-    await page.click('#sheet [data-a="smithyBack"]');
-    const atk0 = await page.evaluate(() => power());
-    await page.click('#sheet [data-a="forgeSp"]');
-    for (const [slot, k, o] of [['head', 'head', 'ruby'], ['handle', 'handle', 'bone'], ['a0', 'add', 'ruby'], ['a1', 'add', 'manastone']]) { await page.click(`#sheet [data-a="fslot"][data-o="${slot}"]`); await page.click(`#sheet [data-a="fsel"][data-k="${k}"][data-o="${o}"]`); }
-    await page.click('#sheet [data-a="forgeGo"]');
-    for (let k = 0; k < 3; k++) {
-      await page.evaluate(() => new Promise(r => { const f = () => { const n = window.MinerDiary.needle(); if (n !== null && Math.abs(n - .5) < .03) { document.querySelector('#sheet [data-a="strike"]').click(); r(); } else requestAnimationFrame(f); }; f(); }));
-    }
-    await page.waitForSelector('#sheet h2:has-text("대장장이")', { timeout: 3000 });
-    const r2 = await page.evaluate(() => ({ sp: S.pk.sp, q: S.spc.hunter, atk: power(), pick: S.pick, gem: have('rubyGem') }));
-    ok(r2.sp === 'hunter' && r2.q === 2 && r2.pick === 4 && !r2.gem && r2.atk === (9 + 2 + 3) * 2 && (await page.textContent('#sheet')).includes('도감에 새 곡괭이'), `루비 머리, 뼈 자루, 루비, 마석으로 사냥꾼 곡괭이 (공격 ${atk0} 다음 ${r2.atk})`);
-    const noRe = await page.evaluate(() => { closeSheet(); S.spc.bolt = 0; showSpCard('hunter'); return !document.querySelector('#sheet [data-a="spHammer"]'); });
-    await page.evaluate(() => showCodex());
-    ok(noRe && (await page.textContent('#sheet')).includes('2/8') && await page.locator('#sheet .card.eq').count() === 1 && await page.locator('#sheet .card.unk').count() === 6, '도감 카드: 든 곡괭이는 표시, 최상은 다시 망치질 단추가 없음');
-    await page.click('#sheet [data-a="spCard"][data-o="bolt"]');
-    await page.click('#sheet [data-a="spEquip"][data-o="bolt"]');
-    const r3 = await page.evaluate(() => ({ sp: S.pk.sp, spd: swingSpd(), q: S.pickQ }));
-    ok(r3.sp === 'bolt' && r3.q === 0 && Math.abs(r3.spd - Math.min(.4, sp0 + .25 + .08)) < 1e-9, `번개 곡괭이를 들면 곡괭이질 빠르기 ${Math.round((1 + r3.spd) * 100)}% (최대 140%)`);
-    await page.click('#sheet [data-a="spCard"][data-o="bolt"]');
-    await page.click('#sheet [data-a="spHammer"][data-o="bolt"]');
-    for (let k = 0; k < 3; k++) {
-      await page.evaluate(() => new Promise(r => { const f = () => { const n = window.MinerDiary.needle(); if (n !== null && Math.abs(n - .5) < .03) { document.querySelector('#sheet [data-a="strike"]').click(); r(); } else requestAnimationFrame(f); }; f(); }));
-    }
-    await page.waitForSelector('#sheet h2:has-text("대장장이")', { timeout: 3000 });
-    ok(await page.evaluate(() => S.spc.bolt === 2 && S.pickQ === 2 && S.pk.adds.includes('fiber')), '다시 망치질하면 재료와 효과는 그대로 두고 품질만 오름');
-    // 곡괭이 걸이 (기획 74번): 마을 아래 단추로 언제든 바꿔 듦
-    await page.evaluate(() => { closeSheet(); renderDock(); });
-    ok(await page.locator('#dock [data-a="rack"]').count() === 1, '특수 곡괭이가 생기면 마을 아래에 곡괭이 걸이 단추');
-    await page.click('#dock [data-a="rack"]');
-    ok(await page.locator('#sheet [data-a="rackPick"]').count() === 3 && await page.locator('#sheet .card.eq').count() === 1, '곡괭이 걸이엔 보통 곡괭이 하나와 만든 특수 곡괭이 둘');
-    await page.click('#sheet [data-a="rackPick"][data-o="base"]');
-    ok(await page.evaluate(() => !S.pk.sp && S.pk.handle === 'oldwood' && S.pk.adds.slice().sort().join() === 'coal,fiber' && S.pickQ === 2 && pickName() === '금 곡괭이'), '걸이에서 보통 곡괭이로 바꾸면 자루와 재료, 품질이 그대로 돌아옴');
-    await page.click('#sheet [data-a="rackPick"][data-o="hunter"]');
-    ok(await page.evaluate(() => S.pk.sp === 'hunter' && power() === 28), '걸이에서 사냥꾼 곡괭이로 바꿔 듦');
-    await page.evaluate(() => closeSheet());
-    await visit('smithy', '#sheet [data-a="close"]');
+    ok(await page.locator('#sheet [data-a="forgeUp"]').count() === 1 && await page.locator('#sheet [data-a="codex"],#sheet [data-a="forgeSp"]').count() === 0, '금 곡괭이 다음엔 전직 단추 (특수 곡괭이와 도감은 없음)');
+    await page.click('#sheet [data-a="forgeUp"]');
+    ok(await page.locator('#sheet .paths button').count() === 4, '전직 창에서 길 넷(불꽃, 물결, 별, 숲)을 보석으로 고름');
+    await page.click('#sheet .paths [data-o="fire"]'); await page.click('#sheet [data-a="forgeGo"]'); await hitQ(page);
+    const r1 = await page.evaluate(() => ({ path: S.path, plus: S.plus, lv: S.pathLv, name: pickName(), atk: power(), gem: have('rubyGem') }));
+    ok(r1.path === 'fire' && r1.plus === 1 && r1.lv === 1 && r1.name === '불꽃 곡괭이 +5' && r1.gem === 3, `루비 보석으로 불꽃의 길 전직, 불꽃 곡괭이 +5 (${JSON.stringify(r1)})`);
+    await smithy('pick'); await page.click('#sheet [data-a="forgeUp"][data-o="fire"]'); await page.click('#sheet [data-a="forgeGo"]'); await hitQ(page);
+    const r2 = await page.evaluate(() => ({ plus: S.plus, lv: S.pathLv, name: pickName(), atk: power(), next: upCost() }));
+    ok(r2.plus === 2 && r2.lv === 2 && r2.name === '불꽃 곡괭이 +6' && r2.atk > r1.atk && r2.next.need.rubyGem >= 1, `강화하면 +6, 불꽃 길 효과(공격)도 커지고 다음 강화엔 주괴와 루비 보석 (${JSON.stringify(r2)})`);
+    await smithy('pick'); await page.click('#sheet [data-a="forgeUp"][data-o="switch"]');
+    ok(await page.locator('#sheet .paths button').count() === 3 && (await page.textContent('#sheet')).includes('길 효과는 처음부터'), '길 바꾸기는 다른 길 셋 중에서 고르고 길 효과는 처음부터라고 알림');
+    await page.click('#sheet .paths [data-o="wave"]'); await page.click('#sheet [data-a="forgeGo"]'); await hitQ(page);
+    const r3 = await page.evaluate(() => ({ path: S.path, plus: S.plus, lv: S.pathLv, name: pickName(), steps: stepsPerEnergy() }));
+    ok(r3.path === 'wave' && r3.plus === 2 && r3.lv === 1 && r3.name === '물결 곡괭이 +6' && r3.steps === 16, `물결로 바꾸면 단계(+6)는 그대로, 길 효과는 1부터 (땅속 걸음 기력 절반) (${JSON.stringify(r3)})`);
   }
 
   // 14. 화면 밖으로 끌어도 계속 움직이고, 말풍선으로 돌아옴
@@ -1233,11 +1187,13 @@ const shot = process.argv[2];
   /* ===== 계속 성장 (기획 96번): 깊이 12, 18, 25의 새 구역과 새 보석, 끝없는 날 세우기, 새 보석 깎기, 도감 완성 보상 ===== */
   {
     const gp = await open(390, 844);
-    const z = await gp.evaluate(() => { const r = {}; for (const L of [11, 12, 18, 25]) { startDeep(L, 0, 1); const c = {}; for (let y = -30; y <= 30; y++) for (let x = -30; x <= 30; x++) { const o = mO(x, y); if (o) c[o] = 1; } r[L] = { z: ZONES[zoneAt(L, 0, 0)].n, s: !!c.sapphire, e: !!c.emerald, d: !!c.diamond }; } toVillage(); return r; });
-    ok(!z[11].s && z[12].s && !z[12].e && z[18].e && !z[18].d && z[25].d && z[12].z === '푸른 굴' && z[25].z === '빛나는 굴', `깊이 12, 18, 25부터 새 구역과 사파이어, 에메랄드, 다이아몬드 (${JSON.stringify(z)})`);
-    const sh = await gp.evaluate(() => { closeSheet(); S.introSeen = true; S.restored.push('smithy'); applyRestored(); S.pick = 4; S.sharp = 11; S.gold = 99999; S.inv.goldBar = 20; S.inv.sapphireGem = 3;
-      const p0 = pickPower(), d0 = doubleChance(false), need = sharpAt(11); sharpen(); return { n: S.sharp, dp: pickPower() - p0, dl: Math.round((doubleChance(false) - d0) * 100), need, gem: S.inv.sapphireGem, far: sharpAt(40).gold > sharpAt(20).gold }; });
-    ok(sh.n === 12 && sh.dp === 4 && sh.dl === 1 && sh.need.need.sapphireGem === 1 && sh.gem === 2 && sh.far, `날 세우기는 다섯 단계 뒤로도 끝없이 이어지고 파워 +4, 광석 2개 확률 +1%, 10단계부터 깊은 보석 (${JSON.stringify(sh)})`);
+    const z = await gp.evaluate(() => { const r = {}; for (const L of [11, 12, 25]) { startDeep(L, 0, 1); const c = {}; let g = 0, n = 0; for (let y = -30; y <= 30; y++) for (let x = -30; x <= 30; x++) { const o = mO(x, y); if (o) { c[o] = 1; n++; if (o === 'gold') g++; } } r[L] = { z: ZONES[zoneAt(L, 0, 0)].n, gem: !!(c.sapphire || c.emerald || c.diamond), gold: Math.round(g / n * 100) }; } toVillage(); return r; });
+    ok(z[12].z === '금맥 굴' && z[25].z === '황금 심층' && !z[12].gem && !z[25].gem && z[25].gold > z[11].gold, `집 광산은 깊이 12, 25부터 금맥이 짙어지고 새 보석은 안 나옴 (${JSON.stringify(z)})`);
+    // 마을 보석 동굴 (기획 97번): 마을 광산 창 왼쪽 동굴로 들어가면 그 마을 보석, 우리 숲 동굴은 금 곡괭이부터 에메랄드
+    const cv = await gp.evaluate(() => { const r = {}; S.restored.push('gate'); S.visited = { mtn: 1, port: 1, volcano: 1 };
+      for (const t of ['port', 'volcano', 'mtn']) { enterTown(t, 'road'); showTownObj(TOWN_OBJ[2]); const hot = !!document.querySelector('#sheet .room [data-a="towncave"]'); enterTownCave(); const c = {}; for (let y = -16; y <= 16; y++) for (let x = -16; x <= 16; x++) { const o = mO(x, y); if (o) c[o] = 1; } r[t] = { hot, gem: Object.keys(c).filter(k => ['sapphire', 'ruby', 'diamond', 'emerald'].includes(k)).join() }; ascendAt(0, 0); r[t].back = window.MinerDiary.scene() === 'town' && !S.deep.town; }
+      S.loc = 'home'; restoreHomeDeep(); for (const pk of [0, 4]) { S.pick = pk; startDeep(0, 0, 1); let e = 0; for (let y = -16; y <= 16; y++) for (let x = -16; x <= 16; x++) if (mO(x, y) === 'emerald') e++; r['home' + pk] = e; } toVillage(); return r; });
+    ok(cv.port.gem === 'sapphire' && cv.volcano.gem === 'ruby' && cv.mtn.gem === 'diamond' && cv.port.hot && cv.port.back && cv.home0 === 0 && cv.home4 > 0, `항구 사파이어, 화산 루비, 산마을 다이아몬드 보석 동굴과 숲 동굴 에메랄드(금 곡괭이부터) (${JSON.stringify(cv)})`);
     await gp.evaluate(() => { closeSheet(); S.restored.push('jewel'); applyRestored(); S.inv.sapphire = 1; showJewel(); });
     ok(await gp.locator('#sheet .cards [data-a="cut"][data-o="sapphire"]').count() === 1, '세공소 그림 아래에 가진 깊은 원석 깎기 카드');
     await gp.click('#sheet .cards [data-a="cut"][data-o="sapphire"]');
