@@ -1230,6 +1230,25 @@ const shot = process.argv[2];
     await qp.close();
   }
 
+  /* ===== 계속 성장 (기획 96번): 깊이 12, 18, 25의 새 구역과 새 보석, 끝없는 날 세우기, 새 보석 깎기, 도감 완성 보상 ===== */
+  {
+    const gp = await open(390, 844);
+    const z = await gp.evaluate(() => { const r = {}; for (const L of [11, 12, 18, 25]) { startDeep(L, 0, 1); const c = {}; for (let y = -30; y <= 30; y++) for (let x = -30; x <= 30; x++) { const o = mO(x, y); if (o) c[o] = 1; } r[L] = { z: ZONES[zoneAt(L, 0, 0)].n, s: !!c.sapphire, e: !!c.emerald, d: !!c.diamond }; } toVillage(); return r; });
+    ok(!z[11].s && z[12].s && !z[12].e && z[18].e && !z[18].d && z[25].d && z[12].z === '푸른 굴' && z[25].z === '빛나는 굴', `깊이 12, 18, 25부터 새 구역과 사파이어, 에메랄드, 다이아몬드 (${JSON.stringify(z)})`);
+    const sh = await gp.evaluate(() => { closeSheet(); S.introSeen = true; S.restored.push('smithy'); applyRestored(); S.pick = 4; S.sharp = 11; S.gold = 99999; S.inv.goldBar = 20; S.inv.sapphireGem = 3;
+      const p0 = pickPower(), d0 = doubleChance(false), need = sharpAt(11); sharpen(); return { n: S.sharp, dp: pickPower() - p0, dl: Math.round((doubleChance(false) - d0) * 100), need, gem: S.inv.sapphireGem, far: sharpAt(40).gold > sharpAt(20).gold }; });
+    ok(sh.n === 12 && sh.dp === 4 && sh.dl === 1 && sh.need.need.sapphireGem === 1 && sh.gem === 2 && sh.far, `날 세우기는 다섯 단계 뒤로도 끝없이 이어지고 파워 +4, 광석 2개 확률 +1%, 10단계부터 깊은 보석 (${JSON.stringify(sh)})`);
+    await gp.evaluate(() => { closeSheet(); S.restored.push('jewel'); applyRestored(); S.inv.sapphire = 1; showJewel(); });
+    ok(await gp.locator('#sheet .cards [data-a="cut"][data-o="sapphire"]').count() === 1, '세공소 그림 아래에 가진 깊은 원석 깎기 카드');
+    await gp.click('#sheet .cards [data-a="cut"][data-o="sapphire"]');
+    for (let k = 0; k < 3; k++) await gp.evaluate(() => new Promise(r => { const f = () => { const n = window.MinerDiary.needle(); if (n !== null && Math.abs(n - .5) < .03) { document.querySelector('#sheet [data-a="strike"]').click(); r(); } else requestAnimationFrame(f); }; f(); }));
+    await gp.waitForSelector('#sheet h2:has-text("세공사")', { timeout: 3000 });
+    ok(await gp.evaluate(() => (S.inv.sapphireGem || 0) + (S.carry.sapphireGem || 0) >= 3 && !(S.inv.sapphire > 0)), '사파이어 원석을 깎으면 사파이어 보석');
+    const mu = await gp.evaluate(() => { closeSheet(); S.museum = ORE_ORDER.slice(0, -1); const last = ORE_ORDER[ORE_ORDER.length - 1]; S.inv[last] = 1; const g0 = S.gold; donate(last); return { full: S.museum.length === ORE_ORDER.length, got: S.gold - g0 }; });
+    ok(mu.full && mu.got === 20000, `박물관 진열장(도감)을 다 채우면 🪙20000 (${JSON.stringify(mu)})`);
+    await gp.close();
+  }
+
   /* ===== 팔기 수량과 확정: 막대로 수량을 골라 팔고, 돈이나 물건이 빠지는 단추는 확정을 한 번 더 ===== */
   {
     const sp = await open(390, 844);
