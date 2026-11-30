@@ -1237,7 +1237,7 @@ const shot = process.argv[2];
     ok(!z[11].s && z[12].s && !z[12].e && z[18].e && !z[18].d && z[25].d && z[12].z === '푸른 굴' && z[25].z === '빛나는 굴', `깊이 12, 18, 25부터 새 구역과 사파이어, 에메랄드, 다이아몬드 (${JSON.stringify(z)})`);
     const sh = await gp.evaluate(() => { closeSheet(); S.introSeen = true; S.restored.push('smithy'); applyRestored(); S.pick = 4; S.sharp = 11; S.gold = 99999; S.inv.goldBar = 20; S.inv.sapphireGem = 3;
       const p0 = pickPower(), d0 = doubleChance(false), need = sharpAt(11); sharpen(); return { n: S.sharp, dp: pickPower() - p0, dl: Math.round((doubleChance(false) - d0) * 100), need, gem: S.inv.sapphireGem, far: sharpAt(40).gold > sharpAt(20).gold }; });
-    ok(sh.n === 12 && sh.dp === 4 && sh.dl === 1 && sh.need.sapphireGem === 1 && sh.gem === 2 && sh.far, `날 세우기는 다섯 단계 뒤로도 끝없이 이어지고 파워 +4, 광석 2개 확률 +1%, 10단계부터 깊은 보석 (${JSON.stringify(sh)})`);
+    ok(sh.n === 12 && sh.dp === 4 && sh.dl === 1 && sh.need.need.sapphireGem === 1 && sh.gem === 2 && sh.far, `날 세우기는 다섯 단계 뒤로도 끝없이 이어지고 파워 +4, 광석 2개 확률 +1%, 10단계부터 깊은 보석 (${JSON.stringify(sh)})`);
     await gp.evaluate(() => { closeSheet(); S.restored.push('jewel'); applyRestored(); S.inv.sapphire = 1; showJewel(); });
     ok(await gp.locator('#sheet .cards [data-a="cut"][data-o="sapphire"]').count() === 1, '세공소 그림 아래에 가진 깊은 원석 깎기 카드');
     await gp.click('#sheet .cards [data-a="cut"][data-o="sapphire"]');
