@@ -493,9 +493,9 @@ const PICK_POW = [10, 25, 45, 70, 100], QUAL_POW = [1, 1.1, 1.2], HARD_POW = 40;
 // 6강부터는 1~4강 주괴(차례로 돌아감)와 내 길 보석이 함께 들고 개수가 조금씩 늘어남. 강화마다 파워 +5와 광석 2개 확률 +1%.
 // 길 효과는 그 길로 올린 강화(S.pathLv)만큼 붙음. 길을 바꾸면 강화 단계는 그대로이고 길 효과만 처음부터 (이득 보러 바꿀 이유가 없게)
 const PATHS = {
-  fire: { n: '불꽃', gem: 'rubyGem', col: '#e0405a', hd: 'bone', d: '싸움', eff: lv => (lv >= 3 ? { atk: 2 + 2 * lv, atkx: 1 } : { atk: 2 + 2 * lv }) },
+  fire: { n: '불꽃', gem: 'rubyGem', col: '#e0405a', hd: 'bone', d: '전투', eff: lv => (lv >= 3 ? { atk: 2 + 2 * lv, atkx: 1 } : { atk: 2 + 2 * lv }) },
   wave: { n: '물결', gem: 'sapphireGem', col: '#4a7cf0', hd: 'leather', d: '이동', eff: lv => ({ walk: 1, magnet: Math.round(5 * lv) / 100 }) },
-  star: { n: '별', gem: 'diamondGem', col: '#dceaf6', hd: 'wood', d: '캐기', eff: lv => ({ pow: 10 * lv, hard: 1 + Math.floor(lv / 4) }) },
+  star: { n: '별', gem: 'diamondGem', col: '#dceaf6', hd: 'wood', d: '채굴', eff: lv => ({ pow: 10 * lv, hard: 1 + Math.floor(lv / 4) }) },
   leaf: { n: '숲', gem: 'emeraldGem', col: '#3ed88a', hd: 'oldwood', d: '채집', eff: lv => ({ forestFree: 1, luck: Math.round(3 * lv) / 100 }) },
 };
 // 보조 보석 (12/1 사용자 결정): 전직할 때 다른 길 보석 둘을 보조로 고르면 그 보석의 작은 부가 효과가 붙고, 강화마다 보조 보석도 조금씩 듦
@@ -603,7 +603,7 @@ const QUESTS = [
   { id: 'rail', text: '광차 철길 놓기', need: 1, target: 'gate', reward: 1000 },
   { id: 'lore', text: '옛 광부 일지 셋 모으기', need: 3, target: 'mine', reward: 1000 },
   { id: 'pick4', text: '금 곡괭이 만들기', need: 4, target: 'smithy', reward: 1000 },
-  { id: 'gemcave', text: '마을 보석 동굴 가기', need: 1, target: 'gate', reward: 500, prog: () => (S.gemCave ? 1 : 0) },   // 기획 97번
+  { id: 'gemcave', text: '보석 동굴 탐사', need: 1, target: 'gate', reward: 500, prog: () => (S.gemCave ? 1 : 0) },   // 기획 97번
   { id: 'path', text: '곡괭이 전직', need: 1, target: 'smithy', reward: 1500, prog: () => (S.path ? 1 : 0) },
   { id: 'king', text: '왕 멧돼지 토벌', need: 1, target: 'gate', reward: 1500, prog: () => (stageCleared(4) ? 1 : 0) },
   { id: 'deep20', text: '깊이 20 도달', need: 20, target: 'mine', reward: 2000 },
@@ -2796,7 +2796,7 @@ const pct = v => `${Math.round(v * 100)}%`;
 const EFF_TXT = {
   home: () => '입구 화살표', hole: () => '구멍 화살표', camp: () => '야영지 화살표', dowse: () => '광맥 추', light: v => `등불 +${v}칸`, glint2: () => '반짝임 2칸 너머',
   glowFar: () => '귀한 광맥 빛이 더 멀리', map2: () => '작은 지도 2배', walk: () => '땅속 걸음 기력 절반', forestFree: () => '숲 걸음 기력 0', rest: v => `야영 아침 기력 +${v}`,
-  honey: v => `기력 바닥에서 +${v} (하루 한 번)`, hard: v => `단단한 바위 기력 -${v}`, luck: v => `광석 2배 확률 +${pct(v)}`, magnet: v => `쇠붙이 2배 확률 +${pct(v)}`,
+  honey: v => `기력 바닥 시 +${v}, 하루 1회`, hard: v => `단단한 바위 약화 ${v}`, luck: v => `광석 2배 확률 +${pct(v)}`, magnet: v => `쇠붙이 2배 확률 +${pct(v)}`,
   coal: v => `석탄 +${v}`, bag: v => `가방 +${v}칸`, extra: v => `캘 때마다 광석 +${v}`, pow: v => `곡괭이 파워 +${v}`,
   spd: v => `곡괭이질 빠르기 +${pct(v)}`, atk: v => `공격 +${v}`, atkx: () => '공격 2배', moonx: () => '새벽 월광석 더 많이',
 };
@@ -2810,7 +2810,7 @@ function showStats() {
     row(ico('ic_pick'), pickName(), S.pick ? qBadge(S.pickQ) : ''),
     row(ico('ic_pick'), '곡괭이질 빠르기', `${Math.round((1 + swingSpd()) * 100)}%`, swingSpd() >= SPD_MAX ? '최대' : ''),
     row(ico('ic_pick'), '곡괭이 파워', pickPower(), [`곡괭이 ${PICK_POW[S.pick || 0]}`, S.pickQ ? `품질 ×${QUAL_POW[S.pickQ]}` : '', S.plus ? `강화 +${S.plus * 5}` : '', S.edgePow ? `날 +${S.edgePow}` : '', accEff('pow') ? `장신구 +${accEff('pow')}` : ''].filter(Boolean).join(', ')),
-    row(PWR, '캐기 기력', `${digCost('r')}번`, canHard() ? `단단한 바위 ${digCost('h')}번` : '단단한 바위 못 캠'),
+    row(PWR, '타격 수', `${digCost('r')}`, canHard() ? `단단한 바위 ${digCost('h')}` : '단단한 바위 불가'),
     row(ico('ic_star'), '광석 2배 확률', pct(doubleChance(false)), parts),
     mg ? row(ico('ic_magnet'), '쇠붙이 2배 확률', pct(doubleChance(true)), '') : '',
     row(ico('ic_check'), '연속 캐기', `최대 +${pct(COMBO_BONUS[5])}`, '2배 확률에 더함'),
@@ -3751,7 +3751,7 @@ const stageCleared = n => !!((S.huntClear || {}).home || {})[n];
 // 싸울 때도 곡괭이 (검은 없앰, 기획 70번). 공격력은 곡괭이 단계를 따름: 낡은 1, 구리 2, 철 4, 은 6, 금 9
 const PICK_ATK = [1, 2, 4, 6, 9];
 const power = () => (PICK_ATK[S.pick || 0] + accEff('atk')) * (accEff('atkx') ? 2 : 1) + Math.floor(pickPower() / 20);   // 곡괭이 파워 20마다 공격 +1 (12/1)
-// 단계 n(0부터)의 싸움터: 가운데가 트인 들판, 아래 가운데가 마을로 가는 길. 몬스터는 위쪽에 모여 있음
+// 단계 n(0부터)의 전투장: 가운데가 트인 들판, 아래 가운데가 마을로 가는 길. 몬스터는 위쪽에 모여 있음
 const raidNow = () => { const e = evActive('raid'); return e && !e.won && phaseIndex() >= 2 ? e : null; };
 function raidWave(w) { return w === 0 ? ['boar', 'boar', 'wolf'] : ['wolf', 'wolf', 'boar', 'boar', ...(stageCleared(3) ? ['spirit'] : [])]; }
 function spawnWave(H, kinds) { const cx = HW / 2, cy = HH / 2; kinds.forEach(kind => { for (let tries = 0; tries < 200; tries++) { const x = cx - 5 + rnd(11), y = cy - 8 + rnd(5); if (hBlocked(x, y) || H.mons.some(m => m.hp > 0 && Math.hypot(m.x - x, m.y - y) < 1.5)) continue; H.mons.push(newMon(H.nid++, kind, x, y)); break; } }); }
@@ -5417,7 +5417,7 @@ function showSmithy(tab = smithyTab) {
       : !S.path ? `<button class="btn primary" data-a="forgeUp">${ico('ic_hearth')}전직</button>`
       : (S.edge || 0) < EDGE_N ? `<button class="btn primary" data-a="edge" ${hasAll(edgeCost().need) && S.gold >= edgeCost().gold ? '' : 'disabled'}>날 세우기</button><button class="btn" data-a="pathReset">전직 초기화</button>`
       : `<button class="btn primary" data-a="forgeUp" data-o="${S.path}">${ico('ic_hearth')}+${pickLv() + 1}</button><button class="btn" data-a="pathReset">전직 초기화</button>`;
-    const edge = S.path ? `<div class="sharpbox"><div class="pips">${[...Array(EDGE_N)].map((_, i) => `<i class="${i < (S.edge || 0) ? 'on' : ''}"></i>`).join('')}</div>${(S.edge || 0) < EDGE_N ? `<div class="effs"><span>곡괭이 파워 +${EDGE_POW}</span></div><div class="costline">${needHtml(edgeCost().need, edgeCost().gold)}</div>` : `<p class="dim">+${pickLv() + 1} 강화 가능</p>`}</div>` : '';
+    const edge = S.path ? `<div class="sharpbox"><div class="pips">${[...Array(EDGE_N)].map((_, i) => `<i class="${i < (S.edge || 0) ? 'on' : ''}"></i>`).join('')}</div>${(S.edge || 0) < EDGE_N ? `<div class="effs"><span>곡괭이 파워 +${EDGE_POW}</span></div><div class="costline">${needHtml(edgeCost().need, edgeCost().gold)}</div>` : `<p class="dim">+${pickLv() + 1} 강화</p>`}</div>` : '';
     openSheet(ico('ic_pick') + '곡괭이', `${pickCardHtml()}${edge}<div class="pkbtns">${btns}</div>`, back); return;
   }
   if (tab === 'acc' || tab === 'tool') {
@@ -5513,8 +5513,8 @@ function showForge(mode, arg) {
   const effs = up ? pathEffMap(F.path, isPath ? F.subs : S.subs, lvNew) : {};
   const cfg = up ? pathCfg(F.path, isPath ? F.subs : S.subs || []) : { c: TIER_COL[t], hd: 'wood', ad: [], sp: 0 };
   const name = up ? `${PATHS[F.path].n} 곡괭이 +${4 + plusNew}` : PICKS[t].name;
-  const choose = isPath ? `<p class="dim">길</p><div class="paths">${Object.entries(PATHS).map(([k, P]) => `<button class="${F.path === k ? 'on' : ''}" data-a="fsel" data-k="path" data-o="${k}"><span class="ore ${P.gem}"></span><b>${P.n}</b><small>${P.d}</small></button>`).join('')}</div>`
-    + `<p class="dim">보조 ${F.subs.length}/2</p><div class="paths sub">${Object.entries(PATHS).filter(([k]) => k !== F.path).map(([k, P]) => `<button class="${F.subs.includes(k) ? 'on' : ''}" data-a="fsel" data-k="sub" data-o="${k}"><span class="ore ${P.gem}"></span><b>${P.n}</b><small>${EFF_TXT[Object.keys(SUB_EFF[k](1))[0]](Object.values(SUB_EFF[k](1))[0])}</small></button>`).join('')}</div>` : '';
+  const choose = isPath ? `<p class="dim">전직</p><div class="paths">${Object.entries(PATHS).map(([k, P]) => `<button class="${F.path === k ? 'on' : ''}" data-a="fsel" data-k="path" data-o="${k}"><span class="ore ${P.gem}"></span><b>${P.n}</b><small>${P.d}</small></button>`).join('')}</div>`
+    + `<p class="dim">보조 보석 ${F.subs.length}/2</p><div class="paths sub">${Object.entries(PATHS).filter(([k]) => k !== F.path).map(([k, P]) => `<button class="${F.subs.includes(k) ? 'on' : ''}" data-a="fsel" data-k="sub" data-o="${k}"><span class="ore ${P.gem}"></span><b>${P.n}</b><small>${EFF_TXT[Object.keys(SUB_EFF[k](1))[0]](Object.values(SUB_EFF[k](1))[0])}</small></button>`).join('')}</div>` : '';
   const need = forgeNeed(), ok = hasAll(need) && S.gold >= forgeGold() && (!isPath || F.subs.length === 2);
   const body = `<div class="forgeui"><div class="bench${cfg.sp ? ' sp' : ''}"><i class="circ c1"></i><i class="circ c2"></i><canvas width="360" height="360" data-pick='${JSON.stringify(cfg)}'></canvas></div>${choose}<p class="pvname">${name}</p>${statBars(statFor(S.pick || 0, curEffMap()), statFor(t, effs, plusNew))}${effChips(effs)}<div class="costline">${needHtml(need, forgeGold())}</div></div>`;
   openSheet(ico('ic_hearth') + (up ? (isPath ? '전직' : '강화') : '곡괭이 공방'), body, `<button class="btn" data-a="smithyBack">뒤로</button><button class="btn primary" data-a="forgeGo"${ok ? '' : ' disabled'}>망치질</button>`);
