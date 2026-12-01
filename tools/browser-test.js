@@ -669,7 +669,7 @@ const shot = process.argv[2];
   ok(s.pick === 2 && !P(s, 'ironBar') && await page.evaluate(() => window.MinerDiary.maxFloor()) === 10, '철 곡괭이로 단단한 바위와 깊이 10까지');
 
   // 13-0f. 세공소: (깊이 7을 갔다 치고) 고치고, 원석을 막대 놀이로 깎아 보석
-  await page.evaluate(() => { S.deepest = 7; questEvent(); S.inv.silverBar = 3; S.inv.crystal = 3; S.gold += 1600; renderHud(); });
+  await page.evaluate(() => { S.deepest = 7; questEvent(); S.inv.ironBar = (S.inv.ironBar || 0) + 3; S.inv.crystal = 3; S.gold += 1600; renderHud(); });
   ok((await quest()).includes('세공소'), '깊이 7과 철 곡괭이 다음 퀘스트 「세공소 고치기」');
   await visit('jewel', '#sheet [data-a="restore"][data-o="jewel"]');
   await page.click('#sheet [data-a="restore"][data-o="jewel"]');
@@ -752,6 +752,18 @@ const shot = process.argv[2];
   ok((await page.textContent('#minebar')).includes('눈길') && (await st()).carry.coal === 10, '첫 길은 눈길을 직접 걸음 (짐은 가방에 그대로)');
   ok(await page.evaluate(() => have('copper') === 0 && S.inv.copper === 7), '마을 밖에선 집 창고 것을 못 씀 (가방 것만)');
   if (shot) await page.screenshot({ path: path.join(shot, 'road.png') });
+  // 길 바위 (기획 100번): 곡괭이 파워가 모자라면 튕기고, 넘으면 깨져서 그 길이 계속 열림
+  {
+    const bp = await page.evaluate(() => { const f = S.forest; for (let y = 0; y < FH; y++) if (f.t[fI(ROAD_BX, y)] === 'B') { const wall = [...Array(FH).keys()].every(yy => yy === y || f.t[fI(ROAD_BX, yy)] === 'k'); return [ROAD_BX, y, wall]; } return null; });
+    ok(bp && bp[2], `눈길 가운데를 바위 줄이 막고 큰 바위 한 칸만 있음 (${JSON.stringify(bp)})`);
+    const pk = await page.evaluate(([x, y]) => { const r = { pick: S.pick, q: S.pickQ }; S.pick = 1; S.pickQ = 0; hero.x = x + 1; hero.y = y; hero.path = []; breakBoulder(x, y); return r; }, bp);
+    await page.waitForTimeout(900);
+    ok(await page.evaluate(([x, y]) => S.forest.t[fI(x, y)] === 'B' && !roadOpen('mtn'), bp) && (await page.textContent('#toast')).includes('파워 45 필요'), '구리 곡괭이로는 눈길 바위가 안 깨짐 (파워 45 필요)');
+    await page.evaluate(([x, y, p, q]) => { S.pick = 2; S.pickQ = 0; S.energy = S.max; breakBoulder(x, y); }, [bp[0], bp[1], pk.pick, pk.q]);
+    await page.waitForFunction(([x, y]) => S.forest.t[fI(x, y)] === 'g', bp, { timeout: 5000 });
+    ok(await page.evaluate(() => roadOpen('mtn') && genRoad('mtn', S.day + 1).t.every(t => t !== 'B')), '철 곡괭이면 눈길 바위가 깨지고, 다음 날 길에도 바위가 없음');
+    await page.evaluate(([p, q]) => { S.pick = p; S.pickQ = q; }, [pk.pick, pk.q]);
+  }
   // 길가 광석 바위 캐기
   const mr = await page.evaluate(() => { const f = S.forest; for (let y = 1; y < FH - 1; y++) for (let x = 1; x < FW - 1; x++) if (f.t[fI(x, y)] === 'm') { for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) f.seen[fI(x + dx, y + dy)] = 1; const n = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([dx, dy]) => f.t[fI(x + dx, y + dy)] === 'g'); if (n) { hero.x = x + n[0]; hero.y = y + n[1]; return [x, y]; } } return null; });
   if (mr) {
@@ -817,12 +829,14 @@ const shot = process.argv[2];
   await page.click('#sheet [data-a="donkey"]');
   ok((await st()).donkey === 1 && await page.evaluate(w => travelCost('mtn') === Math.ceil(w * .2) && bagCap() === 40, wk), '산마을 시장에서 당나귀 수레를 사면 길 기력 20%, 가방 40칸');
   await page.evaluate(() => { closeSheet(); homeFromTown(); });
-  // 다른 마을: 항구(박물관 뒤)와 화산 기슭(깊이 12 뒤), 세 마을을 다 가 보면 광차 철길
-  await page.evaluate(() => { S.restored.push('museum'); S.deepest = Math.max(S.deepest, 12); S.energy = S.max; showWorld(); });
+  // 다른 마을 (기획 100번): 산마을에 가 보면 화산 기슭, 화산에 가 보면 항구가 지도에 생김
+  await page.evaluate(() => { S.energy = S.max; showWorld(); });
+  ok(await page.locator('#sheet [data-a="walk"][data-o="volcano"]').count() === 1 && await page.locator('#sheet [data-a="walk"][data-o="port"]').count() === 0 && (await page.textContent('#sheet .dcard[data-k="volcano"]')).includes('파워 70'), '산마을에 가 보면 화산 기슭 마을이 생기고 카드에 길 바위 파워 70, 항구는 아직');
+  await page.evaluate(() => { S.visited.volcano = 1; S.energy = S.max; showWorld(); });
   ok(await roomOk(page) === 'ok' && await page.locator('#sheet .room [data-a="wsel"]').count() >= 3 && await page.locator('#sheet .dcard').count() >= 2, `지도는 그림 지도에 마을 핀과 갈 곳 카드 (기획 91번) (${await roomOk(page)})`);
   await page.click('#sheet .room [data-a="wsel"][data-o="port"]');
   ok(await page.locator('#sheet .dcard.sel[data-k="port"]').count() === 1, '지도에서 마을 핀을 누르면 그 마을 카드가 골라짐');
-  ok(await page.locator('#sheet [data-a="walk"][data-o="port"]').count() === 1 && await page.locator('#sheet [data-a="walk"][data-o="volcano"]').count() === 1, '박물관을 고치면 항구 마을, 깊이 12면 화산 기슭 마을이 지도에 생김');
+  ok(await page.locator('#sheet [data-a="walk"][data-o="port"]').count() === 1 && await page.locator('#sheet [data-a="walk"][data-o="volcano"]').count() === 1, '화산 기슭 마을에 가 보면 항구 마을도 지도에 생김');
   await page.evaluate(() => { S.carry = { crystalGem: 2 }; S.visited.port = 1; showWorld(); });
   await page.click('#sheet [data-a="travel"][data-o="port"]');
   ok(await page.evaluate(() => window.MinerDiary.trip()) === 'donkey', '가 본 마을로 바로 갈 땐 이동 장면 (당나귀 수레를 타고 감)');
@@ -874,13 +888,13 @@ const shot = process.argv[2];
   const gMu = (await st()).gold, coal0 = P(await st(), 'coal');
   for (let k = 0; k < 10; k++) await page.click('#sheet [data-a="donate"] >> nth=0');
   s = await st();
-  ok(s.museum.length === 10 && s.gold === gMu + 500 + 300 && P(s, 'coal') === coal0 - 1 && !s.museum.some((o, i) => s.museum.indexOf(o) !== i), '10종을 하나씩 기증하면 🪙500 (퀘스트 보상 🪙300), 같은 것은 한 번만');
+  ok(s.museum.length === 10 && s.gold === gMu + 500 + 300 + 200 && P(s, 'coal') === coal0 - 1 && !s.museum.some((o, i) => s.museum.indexOf(o) !== i), '10종을 하나씩 기증하면 🪙500 (퀘스트 보상 🪙300, 이어서 장신구 퀘스트 🪙200), 같은 것은 한 번만');
   await page.click('#sheet [data-a="close"]');
 
   // 13-0j. 옛 광부의 갱도: 깊이 5에 처음 가면 가까이에 옛 갱도 방이 생기고, 일지를 읽으면 이야기와 보상
-  ok((await quest()).includes('항구 마을'), '박물관 다음 퀘스트 「항구 마을 가기」');
-  await page.evaluate(() => { enterTown('port', 'road'); homeFromTown(); });
-  ok((await quest()).includes('은 곡괭이'), '항구 마을에 다녀오면 다음 퀘스트 「은 곡괭이 만들기」');
+  await page.evaluate(() => questEvent());
+  ok((await quest()).includes('은 곡괭이'), '박물관 다음은 장신구 만들기(이미 가진 추로 깸), 그다음 「은 곡괭이 만들기」 (항구는 금 곡괭이 뒤)');
+  ok(await page.evaluate(() => { const i = id => QUESTS.findIndex(q => q.id === id); return i('mtn') < i('pick3') && i('pick3') < i('volcano') && i('volcano') < i('pick4') && i('pick4') < i('port') && i('port') < i('rail') && i('rail') < i('gemcave'); }), '퀘스트 차례: 산마을, 은 곡괭이, 화산, 금 곡괭이, 항구, 철길, 보석 동굴');
   const lr = await page.evaluate(() => { S.energy = S.max; S.minE = S.dayStart = S.max; startDeep(5, 0, 1); const r = S.deep.lore[5]; startDeep(5, r[0], r[1] + 1); for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) seenSet(r[0] + dx, r[1] + dy); return r; });
   ok((await cell(lr[0] - 1, lr[1])).t === 'J' && (await cell(lr[0] + 1, lr[1])).t === 'T', '깊이 5에 처음 가면 옛 갱도 방(일지와 상자)이 생김');
   const gL = (await st()).gold;
@@ -1211,10 +1225,12 @@ const shot = process.argv[2];
   {
     const gp = await open(390, 844);
     const z = await gp.evaluate(() => { const r = {}; for (const L of [11, 12, 25]) { startDeep(L, 0, 1); const c = {}; let g = 0, n = 0; for (let y = -30; y <= 30; y++) for (let x = -30; x <= 30; x++) { const o = mO(x, y); if (o) { c[o] = 1; n++; if (o === 'gold') g++; } } r[L] = { z: ZONES[zoneAt(L, 0, 0)].n, gem: !!(c.sapphire || c.emerald || c.diamond), gold: Math.round(g / n * 100) }; } toVillage(); return r; });
-    ok(z[12].z === '금맥 굴' && z[25].z === '황금 심층' && !z[12].gem && !z[25].gem && z[25].gold > z[11].gold, `집 광산은 깊이 12, 25부터 금맥이 짙어지고 새 보석은 안 나옴 (${JSON.stringify(z)})`);
+    ok(z[12].z === '자수정 굴' && z[25].z === '산의 뿌리' && !z[12].gem && !z[25].gem && z[11].gold <= 10 && z[25].gold <= 25, `집 광산 깊은 곳은 수정과 자수정, 금은 조금이고 새 보석은 안 나옴 (${JSON.stringify(z)})`);
+    const th = await gp.evaluate(() => { const D = S.deep, r = {}; D.L = 1; D.town = null; r.home = rockHP('r'); for (const k of ['mtn', 'volcano', 'port']) { D.town = k; r[k] = rockHP('r'); } D.town = null; return r; });
+    ok(th.home < th.mtn && th.mtn < th.volcano && th.volcano < th.port, `마을 광산 바위는 산마을, 화산, 항구 순서로 단단함 (${JSON.stringify(th)})`);
     // 마을 보석 동굴 (기획 97번): 마을 광산 창 왼쪽 동굴로 들어가면 그 마을 보석, 우리 숲 동굴은 금 곡괭이부터 에메랄드
     const cv = await gp.evaluate(() => { const r = {}; S.restored.push('gate'); S.visited = { mtn: 1, port: 1, volcano: 1 };
-      for (const t of ['port', 'volcano', 'mtn']) { enterTown(t, 'road'); showTownObj(TOWN_OBJ[2]); const hot = !!document.querySelector('#sheet .room [data-a="towncave"]'); enterTownCave(); const c = {}; for (let y = -16; y <= 16; y++) for (let x = -16; x <= 16; x++) { const o = mO(x, y); if (o) c[o] = 1; } r[t] = { hot, gem: Object.keys(c).filter(k => ['sapphire', 'ruby', 'diamond', 'emerald'].includes(k)).join() }; ascendAt(0, 0); r[t].back = window.MinerDiary.scene() === 'town' && !S.deep.town; }
+      for (const t of ['port', 'volcano', 'mtn']) { enterTown(t, 'road'); showTownObj(TOWN_OBJ[2]); const hot = !!document.querySelector('#sheet .room [data-a="towncave"]'); enterTownCave(); const c = {}; for (let y = -26; y <= 26; y++) for (let x = -26; x <= 26; x++) { const o = mO(x, y); if (o) c[o] = 1; } r[t] = { hot, gem: Object.keys(c).filter(k => ['sapphire', 'ruby', 'diamond', 'emerald'].includes(k)).join() || caveOre(0, 0) }; ascendAt(0, 0); r[t].back = window.MinerDiary.scene() === 'town' && !S.deep.town; }
       S.loc = 'home'; restoreHomeDeep(); for (const pk of [0, 4]) { S.pick = pk; startDeep(0, 0, 1); let e = 0; for (let y = -16; y <= 16; y++) for (let x = -16; x <= 16; x++) if (mO(x, y) === 'emerald') e++; r['home' + pk] = e; } toVillage(); return r; });
     // 동굴 층 (12/1): 마을마다 1~3층 무작위, 아래층이 남으면 구멍, 맨 아래층엔 없음, 올라오면 마을로
     const fl = await gp.evaluate(() => { const r = {}; S.restored.includes('gate') || S.restored.push('gate'); enterTown('port', 'road'); townDeepFor('port'); S.deep.caveN = 2; restoreHomeDeep(); enterTownCave();

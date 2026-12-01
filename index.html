@@ -526,7 +526,7 @@ const pickName = () => (S.path && PATHS[S.path] ? `${PATHS[S.path].n} 곡괭이 
 // 곡괭이질 빠르기 (기획 71번): 품질, 자루, 추가 재료, 장갑, 특수 효과에서 오르고 최대 +40%
 const SPD_MAX = .4, swingSpd = () => Math.min(SPD_MAX, [0, .05, .1][S.pickQ || 0] + accEff('spd'));
 // 바위 단단함 (12/1 사용자 결정, 기본 3번): 바위마다 단단함이 있고 칠 때마다 파워만큼 깎임. 칠 때마다 기력 1. 깊을수록 단단하고 단단한 바위는 세 배(별의 길 등 'hard'로 줄어듦)
-const rockHP = t => (27 + 6 * Math.max(0, ((S.deep && S.deep.L) || 0) - 1)) * (t === 'h' ? Math.max(1, 3 - accEff('hard')) : 1);   // 기본 3번 (12/1): 깊이 1에서 낡은 곡괭이 3번, 구리 2번, 철부터 1번
+const rockHP = t => (27 + 6 * (Math.max(0, ((S.deep && S.deep.L) || 0) - 1) + ((S.deep && S.deep.town && TOWN_ROCK[S.deep.town]) || 0))) * (t === 'h' ? Math.max(1, 3 - accEff('hard')) : 1);   // 기본 3번 (12/1): 깊이 1에서 낡은 곡괭이 3번, 구리 2번, 철부터 1번
 const hitsFor = t => Math.max(1, Math.ceil(rockHP(t) / Math.max(1, pickPower())));
 const digCost = t => hitsFor(t);   // 바위 하나를 깨는 데 드는 기력 (= 칠 횟수)
 const PHASES = [{ name: '아침', at: 0 }, { name: '점심', at: 30 }, { name: '저녁', at: 60 }, { name: '새벽', at: 90 }];
@@ -595,14 +595,14 @@ const QUESTS = [
   { id: 'night', text: '저녁 야시장 거래', target: 'market', reward: 100 },
   { id: 'museum', text: '박물관 고치기', target: 'museum' },
   { id: 'donate', text: '박물관에 기증', need: 10, target: 'museum', reward: 300 },
-  { id: 'port', text: '항구 마을 가기', need: 1, target: 'gate', reward: 300 },
   { id: 'acc', text: '장신구 만들기', need: 1, target: 'smithy', reward: 200, prog: () => Object.values(S.acc.have).reduce((a, b) => a + b, 0) },
   { id: 'pick3', text: '은 곡괭이 만들기', need: 3, target: 'smithy', reward: 300 },
   { id: 'deep15', text: '깊이 15 도달', need: 15, target: 'mine', reward: 800 },
   { id: 'volcano', text: '화산 기슭 마을 가기', need: 1, target: 'gate', reward: 500 },
-  { id: 'rail', text: '광차 철길 놓기', need: 1, target: 'gate', reward: 1000 },
   { id: 'lore', text: '옛 광부 일지 셋 모으기', need: 3, target: 'mine', reward: 1000 },
   { id: 'pick4', text: '금 곡괭이 만들기', need: 4, target: 'smithy', reward: 1000 },
+  { id: 'port', text: '항구 마을 가기', need: 1, target: 'gate', reward: 800 },
+  { id: 'rail', text: '광차 철길 놓기', need: 1, target: 'gate', reward: 1000 },
   { id: 'gemcave', text: '보석 동굴 탐사', need: 1, target: 'gate', reward: 500, prog: () => (S.gemCave ? 1 : 0) },   // 기획 97번
   { id: 'path', text: '곡괭이 전직', need: 1, target: 'smithy', reward: 1500, prog: () => (S.path ? 1 : 0) },
   { id: 'king', text: '왕 멧돼지 토벌', need: 1, target: 'gate', reward: 1500, prog: () => (stageCleared(4) ? 1 : 0) },
@@ -2378,13 +2378,13 @@ const D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const ZONES = [
   { n: '흙굴', kind: 'shallow', rock: [150, 112, 76], ores: [['copper', .55], ['coal', .35], ['iron', .1]] },
   { n: '돌굴', kind: '', rock: [118, 108, 98], ores: [['copper', .2], ['coal', .25], ['iron', .4], ['crystal', .1], ['silver', .05]] },
-  { n: '수정굴', kind: 'deep', rock: [92, 94, 132], ores: [['iron', .3], ['silver', .25], ['crystal', .25], ['coal', .1], ['amethyst', .1]] },
-  { n: '물굴', kind: 'pool', rock: [96, 118, 132], ores: [['silver', .3], ['iron', .2], ['gold', .2], ['amethyst', .2], ['coal', .1]] },
-  { n: '뜨거운 굴', kind: 'hot', rock: [134, 74, 62], ores: [['gold', .35], ['amethyst', .2], ['ruby', .2], ['silver', .15], ['coal', .1]] },
-  // 깊은 구역 (기획 96번, 97번): 깊이 12, 18, 25부터. 깊을수록 금과 루비가 많아짐 (새 보석은 마을마다 보석 동굴에서)
-  { n: '금맥 굴', kind: 'deep', rock: [112, 96, 70], ores: [['gold', .4], ['silver', .2], ['ruby', .15], ['iron', .15], ['coal', .1]] },
-  { n: '깊은 금맥', kind: 'hot', rock: [128, 92, 60], ores: [['gold', .45], ['ruby', .2], ['silver', .2], ['coal', .15]] },
-  { n: '황금 심층', kind: 'deep', rock: [140, 116, 70], ores: [['gold', .5], ['ruby', .25], ['silver', .15], ['coal', .1]] },
+  { n: '수정굴', kind: 'deep', rock: [92, 94, 132], ores: [['iron', .38], ['crystal', .3], ['coal', .15], ['amethyst', .12], ['silver', .05]] },
+  { n: '물굴', kind: 'pool', rock: [96, 118, 132], ores: [['iron', .3], ['crystal', .25], ['amethyst', .25], ['coal', .12], ['silver', .05], ['gold', .03]] },
+  { n: '뜨거운 굴', kind: 'hot', rock: [134, 74, 62], ores: [['amethyst', .35], ['crystal', .25], ['iron', .2], ['coal', .1], ['gold', .05], ['ruby', .05]] },
+  // 깊은 구역 (기획 96번, 100번): 깊이 12, 18, 25부터. 은과 금은 다른 마을에서 나고, 집 광산 깊은 곳은 수정과 자수정
+  { n: '자수정 굴', kind: 'deep', rock: [112, 96, 120], ores: [['amethyst', .38], ['crystal', .3], ['iron', .12], ['coal', .1], ['gold', .05], ['silver', .05]] },
+  { n: '깊은 수정굴', kind: 'deep', rock: [96, 104, 140], ores: [['crystal', .4], ['amethyst', .3], ['coal', .15], ['gold', .08], ['ruby', .07]] },
+  { n: '산의 뿌리', kind: 'hot', rock: [128, 92, 80], ores: [['crystal', .35], ['amethyst', .35], ['gold', .1], ['ruby', .1], ['coal', .1]] },
 ];
 const DEEP_ZONES = [[25, 7], [18, 6], [12, 5]];   // [이 깊이부터, 구역]
 const GLOW_ORES = { crystal: 1, gold: 1, amethyst: 1, ruby: 1, moon: 1, sapphire: 1, emerald: 1, diamond: 1 };
@@ -3254,6 +3254,10 @@ function genGrove(kind, day) {
   for (let n = 0; n < 300; n++) { const x = cx - 10 + (hi(n, 3, 61) * 14 | 0), y = cy - 7 + (hi(3, n, 62) * 14 | 0); if (t[I(x, y)] === 'g' && !it[x + ',' + y]) { it[x + ',' + y] = 'chest'; break; } }
   return applyMem({ day, t, it, ex, ey, hx: ex - 1, hy: ey, steps: 0, grove: kind }, kind);
 }
+// 첫 길을 막는 큰 바위 (기획 100번): 곡괭이 파워가 넘어야 깨지고, 깨면 그 길은 계속 열림
+const ROAD_NEED = { mtn: 45, volcano: 70, port: 100 }, ROAD_BX = 44;
+const TOWN_ROCK = { mtn: 8, volcano: 14, port: 20 };   // 마을 광산 바위는 그 마을 단계만큼 단단함 (깊이로 치면 몇 층 더)
+const roadOpen = d => !!(S.roadOpen || {})[d];
 // 첫 길: 오른쪽(마을 쪽)에서 왼쪽 끝(그 마을)까지 구불구불한 길. 길가엔 광석 바위(m)와 그 지역 재료
 function genRoad(dest, day) {
   const I = (x, y) => y * FW + x, t = Array(FW * FH).fill('t'), it = {}, R0 = H32(worldSeed() * 211 + dest.length * 37) * 1e5 | 0, Rd = H32(day * 211 + dest.length * 37) * 1e5 | 0, volc = dest === 'volcano';
@@ -3264,9 +3268,10 @@ function genRoad(dest, day) {
   for (let y = 1; y < FH - 1; y++) for (let x = 1; x < FW - 1; x++) { if (t[I(x, y)] !== 'g') { if (volc && h(x, y, 2) < .55) t[I(x, y)] = 'k'; continue; } const r = h(x, y, 1); if (Math.abs(y - mid(x)) > 1 && r < .06) t[I(x, y)] = volc ? 'k' : 't'; }
   if (dest === 'port') for (let x = 1; x < FW - 1; x++) for (let y = mid(x) + 5; y < FH - 1; y++) t[I(x, y)] = 'w';   // 해안길: 남쪽은 바다
   const ex = FW - 2, ey = mid(FW - 3), zx = 2, zy = mid(3); t[I(ex, ey)] = 'x'; t[I(zx, zy)] = 'z';
+  if (!roadOpen(dest)) { const by = mid(ROAD_BX); for (let y = 0; y < FH; y++) for (let x = ROAD_BX - 1; x <= ROAD_BX; x++) t[I(x, y)] = 'k'; t[I(ROAD_BX, by)] = 'B'; t[I(ROAD_BX - 1, by)] = 'g'; t[I(ROAD_BX + 1, by)] = 'g'; }
   const G = GROVES['road_' + dest];
   for (let y = 1; y < FH - 1; y++) for (let x = 1; x < FW - 1; x++) {
-    if (t[I(x, y)] !== 'g' || Math.hypot(x - ex, y - ey) < 3 || x <= zx + 1) continue;
+    if (t[I(x, y)] !== 'g' || Math.hypot(x - ex, y - ey) < 3 || x <= zx + 1 || Math.abs(x - ROAD_BX) <= 1) continue;
     const r = hi(x, y, 9); let acc = 0;
     // 길가 바위 칸 가운데 일부는 광석 바위
     if (r > .955 && Math.abs(y - mid(x)) >= 2) { t[I(x, y)] = 'm'; continue; }
@@ -3418,7 +3423,7 @@ function cutThorn(x, y) {
   { if (!spend(2)) return; S.forest.t[fI(x, y)] = 'g'; fMem(S.forest.grove || 'main').cut[fI(x, y)] = 1; SFX.dig(); for (let i = 0; i < 10; i++) { const a = Math.random() * 6.3; wind.push({ x: x + .5 + Math.cos(a) * .3, y: y + .5 + Math.sin(a) * .3, z: .3, life: .8, col: '#7aa04a' }); } save(); renderHud(); return; }
 }
 function breakBoulder(x, y) {
-  const z = fZone(x - 1), need = F_ZONES[z].need;
+  const road = S.forest && S.forest.road, z = road ? 0 : fZone(x - 1), need = road ? ROAD_NEED[road] : F_ZONES[z].need;
   if (strikeQ) return;
   faceCell(x, y);
   if (pickPower() < need) {   // 휘둘러 보고 튕겨 나옴
@@ -3429,9 +3434,11 @@ function breakBoulder(x, y) {
 }
 function boulderHit(x, y, z) {
   if (!spend(3)) return;
-  S.forest.t[fI(x, y)] = 'g'; S.forestOpen = S.forestOpen || {}; S.forestOpen[z] = 1;
+  const road = S.forest.road;
+  S.forest.t[fI(x, y)] = 'g';
+  if (road) { S.roadOpen = S.roadOpen || {}; S.roadOpen[road] = 1; } else { S.forestOpen = S.forestOpen || {}; S.forestOpen[z] = 1; }
   for (let i = 0; i < 18; i++) { const a = Math.random() * 6.3; wind.push({ x: x + .5 + Math.cos(a) * .3, y: y + .5 + Math.sin(a) * .3, z: .3, life: 1, col: '#c8bca8' }); }
-  SFX.fanfare(); toast(`${ico('ic_tree')}${F_ZONES[z].n}`); forestSee(); save(); renderHud();
+  SFX.fanfare(); toast(road ? `${ico('ic_pick')}${GROVES['road_' + road].n}` : `${ico('ic_tree')}${F_ZONES[z].n}`); forestSee(); save(); renderHud();
 }
 function forestSee() {
   const f = S.forest, hx = Math.round(hero.x), hy = Math.round(hero.y), R0 = F_SEE + accEff('light') * .5;
@@ -4063,14 +4070,14 @@ const TOWNS = {
   volcano: {
     n: '화산 기슭 마을', short: '화산 마을', mine: '화산', cost: 35, off: 2, at: [262, 100], music: 'hunt', sky: '#6a4a42', fx: 'ember',
     ground: ['#8a7f78', '#938780', '#80766f'], path: ['#5e5550', '#665c56'], roof: ['#4a3a36', '#a8402a', '#7a2e20'], wall: ['#9a8e86', '#857a72', '#6d635c'], cap: 'rgba(60,50,46,.6)',
-    open: () => S.deepest >= 12, greet: '어서 와요. 땅이 뜨거워서 늘 김이 올라와요. 푹 쉬고 가요.',
+    open: () => !!(S.visited || {}).mtn, greet: '어서 와요. 땅이 뜨거워서 늘 김이 올라와요. 푹 쉬고 가요.',
     price: { carp: 1.8, trout: 1.8, catfish: 1.8, eel: 1.7, perch: 1.8, goldfin: 1.5, radish: 1.9, potato: 1.9, berry: 1.7, meat: 1.6, herb: 1.6, herb2: 1.5, mush: 1.6, wood: 2, oldwood: 1.8, ironBar: 1.3, gold: .7, ruby: .7, goldBar: .8 },
     ores: [[['gold', .3], ['iron', .3], ['amethyst', .2], ['coal', .2]], [['gold', .35], ['amethyst', .25], ['ruby', .2], ['iron', .2]], [['gold', .35], ['ruby', .3], ['amethyst', .25], ['silver', .1]], [['ruby', .4], ['gold', .35], ['amethyst', .25]], [['ruby', .45], ['gold', .35], ['amethyst', .2]]],
   },
   port: {
     n: '항구 마을', short: '항구', mine: '바닷가', cost: 30, off: 1, at: [150, 22], music: 'day', sky: '#a8d4ec', fx: 'gull',
     ground: ['#ecdcae', '#e6d4a4', '#f2e4b8'], path: ['#cbb88c', '#d2c094'], roof: ['#f4f0e6', '#3f7fb0', '#2f6690'], wall: ['#f0e6d0', '#ddd0b6', '#bfb090'], cap: null,
-    open: () => S.restored.includes('museum'), greet: '바다 냄새 좋죠. 먼 데서 온 배들이 귀한 걸 비싸게 사 가요. 쉬고 가요.',
+    open: () => !!(S.visited || {}).volcano, greet: '바다 냄새 좋죠. 먼 데서 온 배들이 귀한 걸 비싸게 사 가요. 쉬고 가요.',
     price: { crystalGem: 1.6, amethystGem: 1.6, rubyGem: 1.6, silverBar: 1.4, goldBar: 1.4, moonshard: 1.5, manastone: 1.5, bloom: 1.5, fairy: 1.5, truffle: 1.6, carp: .6, trout: .6, catfish: .6, eel: .7, perch: .6, pearl: .7 },
     ores: [[['silver', .3], ['iron', .25], ['pearl', .25], ['coal', .2]], [['silver', .3], ['pearl', .3], ['crystal', .25], ['iron', .15]], [['pearl', .35], ['crystal', .3], ['amethyst', .2], ['silver', .15]], [['pearl', .4], ['amethyst', .3], ['gold', .3]], [['pearl', .4], ['ruby', .3], ['gold', .3]]],
   },
@@ -4120,7 +4127,7 @@ function showWorld() {
     const first = k !== 'home' && !vis[k], c2 = first ? 0 : travelCost(k), name = k === 'home' ? '우리 마을' : TOWNS[k].n;
     const main = first ? `<button class="btn primary" data-a="walk" data-o="${k}">${ico('ic_boot')}걸어가기</button>`
       : `<button class="btn primary" data-a="travel" data-o="${k}" ${S.energy > c2 ? '' : 'disabled'}>${PWR}${c2}</button>` + (k !== 'home' ? `<button class="btn" data-a="walk" data-o="${k}" aria-label="걸어가기">${ico('ic_boot')}</button>` : '');
-    return `<div class="dcard${wmSel === k ? ' sel' : ''}" style="--tc:${COL[k]}" data-k="${k}"><b><i></i>${name}</b><small>${first ? '처음 가는 길' : S.rail ? '광차 철길' : S.donkey ? '당나귀 수레' : S.cart ? '손수레' : '바로 가기'}</small><div class="dbtns">${main}</div></div>`;
+    return `<div class="dcard${wmSel === k ? ' sel' : ''}" style="--tc:${COL[k]}" data-k="${k}"><b><i></i>${name}</b><small>${first ? '처음 가는 길' + (roadOpen(k) ? '' : `, 파워 ${ROAD_NEED[k]}`) : S.rail ? '광차 철길' : S.donkey ? '당나귀 수레' : S.cart ? '손수레' : '바로 가기'}</small><div class="dbtns">${main}</div></div>`;
   };
   const railRow = !S.rail && here === 'home' && Object.keys(TOWNS).every(k => vis[k]) ? `<div class="rows" style="margin-top:8px"><div class="rowi"><span class="nm">${ico('ic_rail')}광차 철길 <small class="eff">길 기력 0</small> ${needHtml(RAIL.need, RAIL.gold)}</span><button class="btn small" data-a="rail" ${hasAll(RAIL.need) && S.gold >= RAIL.gold ? '' : 'disabled'}>놓기</button></div></div>` : '';
   openSheet(ico('ic_map') + '지도', roomHtml('world', hots, `<span class="wbag">${ico('ic_bag')}${carryN()}/${bagCap()}</span>`)
@@ -4940,8 +4947,8 @@ const RESTORE = {
   field: { gold: 300, need: { wood: 8 }, who: '촌장', line: '밭이 다시 일궈졌네요. 씨앗은 떠돌이 상인이 팔아요. 아침이나 점심에 물을 주면 그날 밤 한 뼘씩 자라요.' },
   field2: { gold: 600, need: { wood: 20 }, who: '촌장', line: '밭이 두 배로 넓어졌네요. 이제 한 번에 더 많이 키울 수 있어요.' },
   kitchen: { gold: 1000, need: { wood: 15, ironBar: 2 }, who: '식당 주인', line: '식당을 다시 열게 됐어요. 재료 두 가지를 골라 요리해 봐요. 점심이랑 저녁엔 마을 사람들이 부탁도 하러 와요.' },
-  jewel: { gold: 1500, need: { silverBar: 3, crystal: 2 }, who: '세공사', line: '세공소를 고쳐 줘서 고마워요. 원석을 가져오면 같이 깎아요. 결을 따라 정확히 두드릴수록 보석이 더 나와요. 귀한 원석일수록 까다롭고요.' },
-  museum: { gold: 3000, need: { silverBar: 3, goldBar: 2, wood: 30 }, who: '학자', line: '박물관이 다시 문을 열었네요. 광산과 숲, 강, 성 밖에서 얻은 것을 종류마다 하나씩 기증해 줘요. 모일수록 이 마을이 왜 무너졌는지도 조금씩 보일 거예요.' },
+  jewel: { gold: 1500, need: { ironBar: 3, crystal: 2 }, who: '세공사', line: '세공소를 고쳐 줘서 고마워요. 원석을 가져오면 같이 깎아요. 결을 따라 정확히 두드릴수록 보석이 더 나와요. 귀한 원석일수록 까다롭고요.' },
+  museum: { gold: 3000, need: { silverBar: 3, wood: 30 }, who: '학자', line: '박물관이 다시 문을 열었네요. 광산과 숲, 강, 성 밖에서 얻은 것을 종류마다 하나씩 기증해 줘요. 모일수록 이 마을이 왜 무너졌는지도 조금씩 보일 거예요.' },
   gate: { gold: 2000, need: { ironBar: 5, wood: 20 }, who: '촌장', line: '성벽 문이 다시 열렸어요. 성 밖 들판엔 몬스터가 다녀요. 점심엔 멧돼지, 저녁부터는 그림자 늑대, 새벽엔 달빛 정령이 나와요. 곡괭이가 좋을수록 수월해요.' },
   market: { gold: 800, need: { wood: 10 }, who: '시장 상인', line: '시장이 다시 열렸어요. 값은 날마다 바뀌어요. 많이 팔면 값이 떨어지니 나눠서 파는 게 좋아요. 내일 무엇이 오를지도 알려 줄게요.', then: () => rollMarket(true) },
 };
