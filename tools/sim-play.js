@@ -14,7 +14,7 @@ const NEVER = new Set(['resetAsk', 'reset', 'mute', 'bgOff', 'endingAgain', 'int
 const PRI = {
   sleep: ['cfOk', 'homeFast', 'sleep'],
   sell: ['cfOk', 'homeFast', 'sellDo', 'sellAll', 'trade', 'sell', 'mTab'],
-  go: ['cfOk', 'intro', 'introDone', 'restore', 'fix', 'enter', 'smelt', 'forge', 'forgeGo', 'fslot', 'fsel', 'strike', 'spHammer', 'harvest', 'water', 'plant', 'cast', 'pull', 'kcook', 'kcookSel', 'kpick', 'kreq', 'board', 'cut', 'donate', 'stage', 'hunt', 'upgrade', 'endingDone', 'ending', 'calmHeart'],
+  go: ['cfOk', 'intro', 'introDone', 'restore', 'fix', 'enter', 'smelt', 'forge', 'edge', 'forgeGo', 'fslot', 'fsel', 'strike', 'spHammer', 'harvest', 'water', 'plant', 'cast', 'pull', 'kcook', 'kcookSel', 'kpick', 'kreq', 'board', 'cut', 'donate', 'stage', 'hunt', 'upgrade', 'endingDone', 'ending', 'calmHeart'],
 };
 
 (async () => {
