@@ -780,7 +780,7 @@ const shot = process.argv[2];
   { const p = await page.evaluate(() => window.MinerDiary.forestSpot(S.forest.zx, S.forest.zy)); await page.mouse.click(p.x, p.y); }
   await page.waitForFunction(() => window.MinerDiary.scene() === 'town', null, { timeout: 15000 });
   s = await st();
-  ok(s.loc === 'mtn' && s.visited.mtn && (await quest()).includes('손수레'), '길 끝까지 걸으면 눈 덮인 산마을에 도착, 다음 퀘스트 「손수레 만들기」');
+  ok(s.loc === 'mtn' && s.visited.mtn && (await quest()).includes('얼어붙은 광산'), '길 끝까지 걸으면 눈 덮인 산마을에 도착, 다음 퀘스트 「얼어붙은 광산 녹이기」');
   await page.evaluate(() => { S.carry.coal = 10; });
   if (shot) await page.screenshot({ path: path.join(shot, 'town.png') });
   const tclick = async (x, y, sel) => { const p = await page.evaluate(([x, y]) => window.MinerDiary.townSpot(x, y), [x, y]); await page.mouse.click(p.x, p.y); await page.waitForSelector(sel, { timeout: 15000 }); };
@@ -788,6 +788,15 @@ const shot = process.argv[2];
   const gTs = (await st()).gold;
   await page.click('#sheet [data-a="tsell"][data-o="coal"]');
   ok((await st()).gold === gTs + 10 * Math.round(6 * 2) && !(await st()).carry.coal, '산마을 시장은 석탄을 마을보다 두 배 비싸게 삼 (🪙12)');
+  await page.click('#sheet [data-a="close"]');
+  // 마을 사건 (기획 101번 3단계): 산마을 광산은 얼어붙어 있어 석탄으로 녹여야 들어감
+  await tclick(9, 12, '#sheet [data-a="tfix"]');
+  ok(await page.locator('#sheet [data-a="tfix"]').isDisabled() && (await page.textContent('#sheet h2')).includes('얼어붙은 광산') && await page.locator('#sheet [data-a="townmine"]').count() === 0, '산마을 광산은 얼어붙어 있어 석탄 없이는 못 녹임');
+  await page.evaluate(() => { S.carry.coal = 10; S.gold += 300; showTownFix(); });
+  const gFx = (await st()).gold;
+  await page.click('#sheet [data-a="tfix"]');
+  s = await st();
+  ok(s.townFix && s.townFix.mtn && !s.carry.coal && s.gold === gFx - 300 + 300 && (await page.textContent('#sheet')).includes('화산 마을 대장장이') && (await quest()).includes('손수레'), '석탄 10과 🪙300으로 광산을 녹이면 반장이 화산 마을 실마리를 주고 다음 퀘스트 「손수레 만들기」 (보상 🪙300)');
   await page.click('#sheet [data-a="close"]');
   await tclick(9, 12, '#sheet [data-a="townmine"]');
   await page.click('#sheet [data-a="townmine"]');
@@ -1002,8 +1011,8 @@ const shot = process.argv[2];
     ok((await cell(hz[0], hz[1])).t === 'Q', '깊이 30에 처음 가면 가까이에 산의 심장 방이 생김');
     await tap(hz[0], hz[1]);
     await page.waitForSelector('#sheet h2:has-text("산의 심장")', { timeout: 5000 });
-    ok(await page.locator('#sheet [data-a="calmHeart"]').isDisabled() && (await st()).heartSeen === 1, '심장에 가면 바칠 것(월광 주괴, 루비 보석, 수정 보석)이 보이고, 모자라면 못 바침');
-    await page.evaluate(() => { Object.assign(S.carry, { moonBar: 3, rubyGem: 2, crystalGem: 3 }); showHeart(); });
+    ok(await page.locator('#sheet [data-a="calmHeart"]').isDisabled() && (await st()).heartSeen === 1 && (await page.textContent('#sheet')).includes('심장 조각 0/4') && await page.locator('#sheet .shards .ore.off').count() === 4, '심장에 가면 심장 조각 넷이 보이고, 모자라면 못 바침');
+    await page.evaluate(() => { S.shards = { forest: 1, mtn: 1, volcano: 1, port: 1 }; showHeart(); });
     await page.click('#sheet [data-a="calmHeart"]');
     ok((await st()).heartCalm > 0 && (await page.textContent('#sheet h2')).includes('산의 심장') && await page.locator('#sheet [data-a="close"]').count() === 0, '바치면 심장이 잠들고 엔딩 이야기가 시작됨 (도중엔 닫기 없음)');
     for (let k = 0; k < 6; k++) await page.click('#sheet [data-a="ending"]:not(:has-text("이전"))');
@@ -1022,6 +1031,8 @@ const shot = process.argv[2];
   {
     await page.evaluate(() => { closeSheet(); S.pick = 4; S.pickQ = 0; S.path = null; S.pathLv = 0; S.plus = 0; S.edge = 5; S.edgePow = 15; Object.assign(S.inv, { rubyGem: 6, sapphireGem: 4, diamondGem: 4, emeraldGem: 0, goldBar: 9, ironBar: 9, copperBar: 20 }); S.gold += 20000; renderHud(); });
     await smithy('pick');
+    ok(await page.locator('#sheet [data-a="forgeUp"]').count() === 0 && (await page.textContent('#sheet .pkbtns')).includes('화산'), '화산 용광로를 고치기 전엔 전직이 잠겨 있음 (기획 101번 3단계)');
+    await page.evaluate(() => { S.townFix = { ...(S.townFix || {}), volcano: 1 }; showSmithy('pick'); });
     ok(await page.locator('#sheet [data-a="forgeUp"]').count() === 1 && await page.locator('#sheet [data-a="codex"],#sheet [data-a="forgeSp"]').count() === 0, '금 곡괭이 다음엔 전직 단추 (특수 곡괭이와 도감은 없음)');
     await page.click('#sheet [data-a="forgeUp"]');
     ok(await page.locator('#sheet .paths:not(.sub) button').count() === 4, '전직 창에서 길 넷(불꽃, 물결, 별, 숲)을 보석으로 고름');
@@ -1250,6 +1261,14 @@ const shot = process.argv[2];
       S.loc = 'home'; restoreHomeDeep(); for (const pk of [0, 4]) { S.pick = pk; startDeep(0, 0, 1); let e = 0; for (let y = -16; y <= 16; y++) for (let x = -16; x <= 16; x++) if (mO(x, y) === 'emerald') e++; r['home' + pk] = e; }
       toVillage(); enterForest(); const f = S.forest, gx = GEM_CAVE[0], gy = f.ey + GEM_CAVE[1]; r.G = f.t[fI(gx, gy)]; hero.x = gx; hero.y = gy + 1; enterTownCave('forest'); const c2 = {}; for (let y = -26; y <= 26; y++) for (let x = -26; x <= 26; x++) { const o = mO(x, y); if (o) c2[o] = 1; } r.fgem = c2.emerald ? 'emerald' : caveOre(0, 0); r.fbar = document.getElementById('minebar').textContent.includes('신비한 숲');
       ascendAt(0, 0); r.fback = window.MinerDiary.scene() === 'forest' && !S.deep.town; leaveForest(); toVillage(); return r; });
+    // 화산은 꺼진 용광로(대장간), 항구는 물에 잠긴 광산 (기획 101번 3단계)
+    const fx = await gp.evaluate(() => { const r = {}; S.townFix = {}; enterTown('volcano', 'road'); showTownObj(townObj('tsmithy')); r.vLock = !!document.querySelector('#sheet [data-a="tfix"]') && document.querySelector('#sheet h2').textContent.includes('꺼진 용광로');
+      S.carry = { coal: 20, ironBar: 5 }; S.gold += 1500; townFix(); r.vFix = townFixed('volcano') && document.querySelector('#sheet').textContent.includes('전직'); closeSheet(); showTownObj(townObj('tsmithy')); r.vSmithy = !!document.querySelector('#sheet [data-a="smTab"]'); closeSheet();
+      enterTown('port', 'road'); showTownObj(TOWN_OBJ[2]); r.pLock = document.querySelector('#sheet h2').textContent.includes('물에 잠긴 광산'); closeSheet(); showTownObj(townObj('tsmithy')); r.pSmithy = !!document.querySelector('#sheet [data-a="smTab"]'); closeSheet(); homeFromTown(); return r; });
+    ok(fx.vLock && fx.vFix && fx.vSmithy && fx.pLock && fx.pSmithy, `화산 대장간은 꺼진 용광로를 지펴야 쓰고(대장장이가 전직을 알려 줌), 항구 광산은 물에 잠겨 있음, 항구 대장간은 바로 씀 (${JSON.stringify(fx)})`);
+    // 심장 조각 (기획 101번 3단계): 보석 동굴 맨 아래층에 하나, 주우면 다시 안 생김
+    const sh = await gp.evaluate(() => { S.shards = {}; enterTown('mtn', 'road'); showTownObj(townObj('tcave')); const bot = 1 - (S.deep.caveN || 1); startDeep(bot, 0, 1); const r = { t: mT(2, 0), top: bot === 0 ? 'Y' : (startDeep(0, 0, 1), mT(2, 0)) }; startDeep(bot, 0, 1); takeShard(2, 0); r.got = !!S.shards.mtn; r.n = shardN(); r.after = mT(2, 0); leaveTownMine(); homeFromTown(); return r; });
+    ok(sh.t === 'Y' && (sh.top === 'Y' || sh.top === 'f') && sh.got && sh.n === 1 && sh.after === 'f', `보석 동굴 맨 아래층에 심장 조각, 주우면 1/4 (${JSON.stringify(sh)})`);
     // 동굴 층 (12/1): 마을마다 1~3층 무작위, 아래층이 남으면 구멍, 맨 아래층엔 없음, 올라오면 마을로
     const fl = await gp.evaluate(() => { const r = {}; S.restored.includes('gate') || S.restored.push('gate'); enterTown('port', 'road'); townDeepFor('port'); S.deep.caveN = 2; restoreHomeDeep(); enterTownCave();
       const hole = () => { for (let y = -16; y <= 16; y++) for (let x = -16; x <= 16; x++) if (mT(x, y) === 'd') return [x, y]; return null; };
