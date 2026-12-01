@@ -707,7 +707,8 @@ function newDay(kind) {
   if ((S.day + 1) % 3 === 0) [...new Set([S.deep, S.deepMain, ...Object.values(S.townDeep || {})])].forEach(D => D && D.dug && regrowOre(D));   // 사흘마다 판 굴 둘레 바위에 광석이 조금씩 새로 생김 (굴 모양과 층은 그대로)
   if (S.market) rollMarket(false);
   growFarm();
-  if (S.furnace) { smelted = S.furnace; S.inv[smelted.bar] = (S.inv[smelted.bar] || 0) + smelted.n; S.furnace = null; }
+  Object.entries(S.furnaces || {}).forEach(([k, f]) => { if (!f) return; const st = k === 'home' ? S.inv : ((S.stash = S.stash || {})[k] = S.stash[k] || {}); st[f.bar] = (st[f.bar] || 0) + f.n; if (k === (S.loc || 'home') || !smelted) smelted = f; });
+  S.furnaces = {};
   S.day += 1; S.energy = Math.round(S.max * START_FRAC[kind]); S.minE = S.dayStart = S.energy;
   S.wx = rollWx(S.day); if (S.wx === 'rain') Object.values(S.farm || {}).forEach(p2 => { p2.watered = true; });   // 비 오는 날은 밭이 저절로 젖음
   S.today = {}; S.mine = null; S.screen = 'village'; scene = 'village'; FLAT = false;
@@ -2380,11 +2381,11 @@ const ZONES = [
   { n: '돌굴', kind: '', rock: [118, 108, 98], ores: [['copper', .2], ['coal', .25], ['iron', .4], ['crystal', .1], ['silver', .05]] },
   { n: '수정굴', kind: 'deep', rock: [92, 94, 132], ores: [['iron', .38], ['crystal', .3], ['coal', .15], ['amethyst', .12], ['silver', .05]] },
   { n: '물굴', kind: 'pool', rock: [96, 118, 132], ores: [['iron', .3], ['crystal', .25], ['amethyst', .25], ['coal', .12], ['silver', .05], ['gold', .03]] },
-  { n: '뜨거운 굴', kind: 'hot', rock: [134, 74, 62], ores: [['amethyst', .35], ['crystal', .25], ['iron', .2], ['coal', .1], ['gold', .05], ['ruby', .05]] },
+  { n: '뜨거운 굴', kind: 'hot', rock: [134, 74, 62], ores: [['amethyst', .35], ['crystal', .25], ['iron', .2], ['coal', .12], ['gold', .05], ['silver', .03]] },
   // 깊은 구역 (기획 96번, 100번): 깊이 12, 18, 25부터. 은과 금은 다른 마을에서 나고, 집 광산 깊은 곳은 수정과 자수정
   { n: '자수정 굴', kind: 'deep', rock: [112, 96, 120], ores: [['amethyst', .38], ['crystal', .3], ['iron', .12], ['coal', .1], ['gold', .05], ['silver', .05]] },
-  { n: '깊은 수정굴', kind: 'deep', rock: [96, 104, 140], ores: [['crystal', .4], ['amethyst', .3], ['coal', .15], ['gold', .08], ['ruby', .07]] },
-  { n: '산의 뿌리', kind: 'hot', rock: [128, 92, 80], ores: [['crystal', .35], ['amethyst', .35], ['gold', .1], ['ruby', .1], ['coal', .1]] },
+  { n: '깊은 수정굴', kind: 'deep', rock: [96, 104, 140], ores: [['crystal', .4], ['amethyst', .3], ['coal', .15], ['gold', .08], ['silver', .07]] },
+  { n: '산의 뿌리', kind: 'hot', rock: [128, 92, 80], ores: [['crystal', .35], ['amethyst', .35], ['gold', .12], ['silver', .08], ['coal', .1]] },
 ];
 const DEEP_ZONES = [[25, 7], [18, 6], [12, 5]];   // [이 깊이부터, 구역]
 const GLOW_ORES = { crystal: 1, gold: 1, amethyst: 1, ruby: 1, moon: 1, sapphire: 1, emerald: 1, diamond: 1 };
@@ -2443,8 +2444,8 @@ function dOre(L, x, y) {
 }
 // 동굴(깊이 0) 광석 (기획 97번): 우리 마을 숲 동굴은 구리와 석탄(금 곡괭이부터 에메랄드도 가끔),
 // 다른 마을 보석 동굴은 그 마을 보석(항구 사파이어, 화산 루비, 산마을 다이아몬드)과 수정, 자수정
-const TOWN_GEM = { port: 'sapphire', volcano: 'ruby', mtn: 'diamond' };
-function caveOre(r, L = 0) { const D = S.deep, t = D && D.town; if (t) { const g = Math.min(.6, (D.caveRich || .3) + .08 * -L); return r < g ? TOWN_GEM[t] : r < g + (1 - g) * .55 ? 'crystal' : 'amethyst'; } if ((S.pick || 0) >= 4 && r < .15) return 'emerald'; return r < .6 ? 'copper' : 'coal'; }
+const TOWN_GEM = { port: 'sapphire', volcano: 'ruby', mtn: 'diamond', forest: 'emerald' };   // 보석 동굴 (기획 101번): 세 마을은 마을 가장자리, 우리 마을은 신비한 숲
+function caveOre(r, L = 0) { const D = S.deep, t = D && D.town; if (t) { const g = Math.min(.6, (D.caveRich || .3) + .08 * -L); return r < g ? TOWN_GEM[t] : r < g + (1 - g) * .55 ? 'crystal' : 'amethyst'; } return r < .6 ? 'copper' : 'coal'; }
 const dKey = (L, x, y) => L + ',' + x + ',' + y;
 const mT = (x, y) => { const d = S.deep.dug[dKey(S.deep.L, x, y)]; return d || dBase(S.deep.L, x, y); };
 const mO = (x, y) => { const k = dKey(S.deep.L, x, y); if (S.deep.ore && k in S.deep.ore) return S.deep.ore[k]; return S.deep.dug[k] ? '' : ROCKISH(dBase(S.deep.L, x, y)) ? dOre(S.deep.L, x, y) : ''; };
@@ -3213,6 +3214,7 @@ function cellPoint(x, y) { const z = cellZ(x, y); const p = iso(x + .5, y + .5, 
 /* ===== 숲 채집 (성 서쪽 숲길 너머). 매일 아침 새로 생기고, 안개 속에서 약초, 버섯, 나뭇가지, 풀실을 주움 =====
    가끔 반짝이는 덤불과 낡은 상자에서 장신구나 가죽이 나옴. 걷는 데도 기력이 듦 (5칸마다 1, 이끼 깔창이면 0).
    칸 종류: g 풀, t 나무, k 바위, s 덤불, x 마을로 가는 길. 주울 것은 따로 (S.forest.it) */
+const GEM_CAVE = [7, -3];   // 신비한 숲 보석 동굴 자리 (가운데 길 기준)
 const FW = 64, FH = 36, F_SEE = 4.2, F_STEP = 5;
 const GATHER = { herb: .03, mush: .022, wood: .035, fiber: .035 };
 // 숲 구역 (기획 44번): 마을 쪽에서 안쪽으로 초입, 깊은 숲, 오래된 숲, 신비한 숲. 사이를 바위 줄이 막고, 가운데 큰 바위는 곡괭이 파워가 넘어야 깨짐
@@ -3350,6 +3352,8 @@ function genForest(day) {
   for (let k = 0; k < 4; k++) { let px = ex - 1, py = ey; const tx = 3 + (h(k, 1, 3) * (FW - 6) | 0), ty = 3 + (h(1, k, 4) * (FH - 6) | 0);
     for (let n = 0; n < 200 && (px !== tx || py !== ty); n++) { t[I(px, py)] = 'g'; trail.add(I(px, py)); const r = h(px, py, 8 + k); if (r < .45 && px !== tx) px += Math.sign(tx - px); else if (r < .9 && py !== ty) py += Math.sign(ty - py); else if (px !== tx) px += Math.sign(tx - px); else py += Math.sign(ty - py); } }
   t[I(vx, vy)] = 'v';   // 오솔길이 지나가도 동굴 입구는 그대로
+  // 신비한 숲 보석 동굴 (기획 101번): 가운데 길에서 조금 위, 에메랄드
+  { const gx = GEM_CAVE[0], gy = ey + GEM_CAVE[1]; for (let y = gy - 1; y <= gy + 1; y++) for (let x = gx - 1; x <= gx + 1; x++) t[I(x, y)] = 'g'; for (let y = gy + 1; y <= ey; y++) { t[I(gx, y)] = 'g'; trail.add(I(gx, y)); } t[I(gx, gy)] = 'G'; }
   for (let y = 1; y < FH - 1; y++) for (let x = 1; x < FW - 1; x++) {
     if (t[I(x, y)] !== 'g' || Math.hypot(x - ex, y - ey) < 3) continue;
     const r = hi(x, y, 9); let acc = 0;
@@ -3447,7 +3451,7 @@ function forestSee() {
 function fBlocked(x, y) {
   if (!fIn(x, y)) return true;
   if ('wqmM'.includes(S.forest.t[fI(x, y)])) return true;   // 물, 가시덤불, 광석 바위, 운석
-  if (S.forest.t[fI(x, y)] === 'v') return false;
+  if ('vG'.includes(S.forest.t[fI(x, y)])) return false;
   if (S.forest.t[fI(x, y)] === 'B') return true;   // 큰 바위는 보이기 전에도 못 지나감
   const i = fI(x, y), t = S.forest.t[i];
   if (!S.forest.seen[i]) return false;
@@ -3542,6 +3546,7 @@ function forestArrive() {
   if (goal && t === 'x') { if (f.road) roadBack(); else if (f.grove) leaveGrove(); else leaveForest(); return; }
   if (goal && t === 'z' && f.road) { roadArrive(); return; }
   if (goal && t === 'v') { enterCave(); return; }
+  if (goal && t === 'G') { enterTownCave('forest'); return; }
   save();
 }
 
@@ -3572,7 +3577,7 @@ function drawForestMap(c) {
     if (!f.seen[fI(x, y)]) continue; const t = f.t[fI(x, y)];
     const dx = x - hero.x, dy = y - hero.y, px = mx + mw / 2 + (dx - dy) * sc * .75, py = my + mh / 2 + (dx + dy) * sc * .375;
     if (px < mx - sc || px > mx + mw + sc || py < my - sc || py > my + mh + sc) continue;
-    c.fillStyle = t === 't' ? '#2f5a2a' : t === 'k' ? '#857d70' : t === 's' ? '#3f7a35' : t === 'B' ? '#e0d4bc' : t === 'v' ? '#140d08' : t === 'x' ? '#d2b98e' : t === 'w' ? '#5aa6d6' : t === 'o' ? '#f2c230' : t === 'q' ? '#7a3a2a' : t === 'M' ? '#ffb070' : t === 'm' ? '#c8a24a' : t === 'z' ? '#f2c230' : fGround(x)[1];
+    c.fillStyle = t === 't' ? '#2f5a2a' : t === 'k' ? '#857d70' : t === 's' ? '#3f7a35' : t === 'B' ? '#e0d4bc' : t === 'v' || t === 'G' ? '#140d08' : t === 'x' ? '#d2b98e' : t === 'w' ? '#5aa6d6' : t === 'o' ? '#f2c230' : t === 'q' ? '#7a3a2a' : t === 'M' ? '#ffb070' : t === 'm' ? '#c8a24a' : t === 'z' ? '#f2c230' : fGround(x)[1];
     c.beginPath(); c.moveTo(px, py - sc * .375); c.lineTo(px + sc * .75, py); c.lineTo(px, py + sc * .375); c.lineTo(px - sc * .75, py); c.closePath(); c.fill();
     const it = f.it[x + ',' + y]; if (it === 'chest' || it === 'sparkle') { c.fillStyle = '#ffe27a'; c.fillRect(px - z, py - z, 2 * z, 2 * z); }
   }
@@ -3683,7 +3688,7 @@ function drawForest(c, dt) {
     for (let x = Math.max(0, s - FH + 1); x <= Math.min(FW - 1, s); x++) {
       const y = s - x, i = fI(x, y), t = f.t[i];
       if (!f.seen[i] || t === 'g' || t === 'x' || t === 'w' || t === 'z') continue;
-      if (t === 'v') { if ((x >= hero.x + .8 || y >= hero.y + .8) === (pass === 1)) caveMouth(c, x, y); continue; }
+      if (t === 'v' || t === 'G') { if ((x >= hero.x + .8 || y >= hero.y + .8) === (pass === 1)) { caveMouth(c, x, y); if (t === 'G') { const q = iso(x + .5, y + .5, 0); emo(c, 'ic_o_emerald', q[0], q[1] - TW * .3, TW * .22); } } continue; }
       if ((x >= hero.x + .8 || y >= hero.y + .8) !== (pass === 1)) continue;
       const front = s > hero.x + hero.y + .5 && s <= hero.x + hero.y + 3 && Math.abs((x - y) - (hero.x - hero.y)) < 1.8 && t === 't';
       if (front) ghostStart(c, cellBox(x, y, x + 1, y + 1, 3.5));
@@ -3704,6 +3709,7 @@ function drawForest(c, dt) {
   { const p = iso(f.ex + .5, f.ey + .5, 0); label(c, '마을', p[0], p[1] + TH * .4, Math.max(11, TW * .16), '#f6ecdd', 'rgba(20,14,9,.7)'); }
   if (f.road) { const p = iso(f.zx + .5, f.zy + .5, 0); label(c, TOWNS[f.road].short, p[0], p[1] + TH * .4, Math.max(11, TW * .16), '#ffe27a', 'rgba(20,14,9,.75)'); }
   { const vx = f.ex - 5, vy = f.ey - 3; if (f.t[fI(vx, vy)] === 'v' && f.seen[fI(vx, vy)]) { const p = iso(vx + .5, vy + .5, 0); label(c, '동굴', p[0], p[1] + TH * .4, Math.max(11, TW * .16), '#f6ecdd', 'rgba(20,14,9,.7)'); } }
+  if (!f.road && !f.grove) { const gx = GEM_CAVE[0], gy = f.ey + GEM_CAVE[1]; if (f.t[fI(gx, gy)] === 'G' && f.seen[fI(gx, gy)]) { const p = iso(gx + .5, gy + .5, 0); label(c, '보석 동굴', p[0], p[1] + TH * .4, Math.max(11, TW * .16), '#f6ecdd', 'rgba(20,14,9,.7)'); } }
   marks = marks.filter(k => (k.life -= 1 / 40) > 0);
   meteorBeam(c);
   marks.forEach(k => drawTapMark(c, k, 0));
@@ -4057,7 +4063,10 @@ const TOWN_OBJ = [
   { id: 'inn', n: '여관', gx: 4, gy: 4, w: 3, d: 3 },
   { id: 'tmarket', n: '시장', gx: 12, gy: 4, w: 3, d: 2 },
   { id: 'tmine', n: '광산', gx: 8, gy: 11, w: 3, d: 3 },
+  { id: 'tsmithy', n: '대장간', gx: 17, gy: 4, w: 3, d: 2 },   // 마을마다 대장간 (기획 101번)
+  { id: 'tcave', n: '보석 동굴', gx: 16, gy: 12, w: 2, d: 2 },   // 마을 가장자리 보석 동굴
 ];
+const townObj = id => TOWN_OBJ.find(o => o.id === id);
 const townDoor = o => [o.gx + 1, o.gy + o.d];
 const TOWNS = {
   mtn: {
@@ -4065,21 +4074,21 @@ const TOWNS = {
     ground: ['#eef3f8', '#e6edf4', '#f4f8fb'], path: ['#cfc4b0', '#d6ccb8'], roof: ['#f6faff', '#8a5a32', '#6d4626'], wall: ['#d8b07f', '#c8a06a', '#a8804a'], cap: 'rgba(250,252,255,.9)',
     open: () => S.restored.includes('gate'), greet: '어서 와요. 눈길에 오느라 고생했어요. 하룻밤 묵고 가요.',
     price: { copper: 1.5, coal: 2, iron: 1.7, copperBar: 1.4, ironBar: 1.4, carp: 1.6, trout: 1.6, catfish: 1.6, eel: 1.5, perch: 1.6, radish: 1.6, potato: 1.6, berry: 1.4, meat: 1.6, herb: 1.4, mush: 1.4, silver: .6, crystal: .6, amethyst: .8 },
-    ores: [[['silver', .35], ['crystal', .3], ['iron', .2], ['coal', .15]], [['silver', .35], ['crystal', .3], ['iron', .2], ['amethyst', .15]], [['silver', .3], ['crystal', .25], ['amethyst', .25], ['gold', .2]], [['crystal', .3], ['amethyst', .3], ['gold', .25], ['silver', .15]], [['amethyst', .3], ['gold', .3], ['ruby', .25], ['crystal', .15]]],
+    ores: [[['silver', .45], ['iron', .25], ['coal', .2], ['crystal', .1]], [['silver', .5], ['crystal', .2], ['iron', .2], ['coal', .1]], [['silver', .55], ['crystal', .25], ['iron', .1], ['coal', .1]], [['silver', .6], ['crystal', .25], ['coal', .15]], [['silver', .6], ['crystal', .3], ['coal', .1]]],
   },
   volcano: {
     n: '화산 기슭 마을', short: '화산 마을', mine: '화산', cost: 35, off: 2, at: [262, 100], music: 'hunt', sky: '#6a4a42', fx: 'ember',
     ground: ['#8a7f78', '#938780', '#80766f'], path: ['#5e5550', '#665c56'], roof: ['#4a3a36', '#a8402a', '#7a2e20'], wall: ['#9a8e86', '#857a72', '#6d635c'], cap: 'rgba(60,50,46,.6)',
     open: () => !!(S.visited || {}).mtn, greet: '어서 와요. 땅이 뜨거워서 늘 김이 올라와요. 푹 쉬고 가요.',
     price: { carp: 1.8, trout: 1.8, catfish: 1.8, eel: 1.7, perch: 1.8, goldfin: 1.5, radish: 1.9, potato: 1.9, berry: 1.7, meat: 1.6, herb: 1.6, herb2: 1.5, mush: 1.6, wood: 2, oldwood: 1.8, ironBar: 1.3, gold: .7, ruby: .7, goldBar: .8 },
-    ores: [[['gold', .3], ['iron', .3], ['amethyst', .2], ['coal', .2]], [['gold', .35], ['amethyst', .25], ['ruby', .2], ['iron', .2]], [['gold', .35], ['ruby', .3], ['amethyst', .25], ['silver', .1]], [['ruby', .4], ['gold', .35], ['amethyst', .25]], [['ruby', .45], ['gold', .35], ['amethyst', .2]]],
+    ores: [[['gold', .4], ['coal', .35], ['iron', .15], ['amethyst', .1]], [['gold', .45], ['coal', .3], ['amethyst', .15], ['iron', .1]], [['gold', .5], ['coal', .3], ['amethyst', .2]], [['gold', .55], ['coal', .25], ['amethyst', .2]], [['gold', .6], ['coal', .2], ['amethyst', .2]]],
   },
   port: {
     n: '항구 마을', short: '항구', mine: '바닷가', cost: 30, off: 1, at: [150, 22], music: 'day', sky: '#a8d4ec', fx: 'gull',
     ground: ['#ecdcae', '#e6d4a4', '#f2e4b8'], path: ['#cbb88c', '#d2c094'], roof: ['#f4f0e6', '#3f7fb0', '#2f6690'], wall: ['#f0e6d0', '#ddd0b6', '#bfb090'], cap: null,
     open: () => !!(S.visited || {}).volcano, greet: '바다 냄새 좋죠. 먼 데서 온 배들이 귀한 걸 비싸게 사 가요. 쉬고 가요.',
     price: { crystalGem: 1.6, amethystGem: 1.6, rubyGem: 1.6, silverBar: 1.4, goldBar: 1.4, moonshard: 1.5, manastone: 1.5, bloom: 1.5, fairy: 1.5, truffle: 1.6, carp: .6, trout: .6, catfish: .6, eel: .7, perch: .6, pearl: .7 },
-    ores: [[['silver', .3], ['iron', .25], ['pearl', .25], ['coal', .2]], [['silver', .3], ['pearl', .3], ['crystal', .25], ['iron', .15]], [['pearl', .35], ['crystal', .3], ['amethyst', .2], ['silver', .15]], [['pearl', .4], ['amethyst', .3], ['gold', .3]], [['pearl', .4], ['ruby', .3], ['gold', .3]]],
+    ores: [[['pearl', .45], ['iron', .25], ['coal', .2], ['silver', .1]], [['pearl', .5], ['coal', .2], ['silver', .15], ['iron', .15]], [['pearl', .55], ['silver', .15], ['coal', .15], ['gold', .1], ['crystal', .05]], [['pearl', .6], ['gold', .15], ['silver', .15], ['coal', .1]], [['pearl', .6], ['gold', .2], ['silver', .1], ['coal', .1]]],
   },
 };
 const travelOpen = () => TOWNS.mtn.open();
@@ -4193,7 +4202,7 @@ function drawTrip(c, dt) {
 function enterTown(id, at) {
   S.loc = id; S.visited = S.visited || {}; S.visited[id] = 1;
   scene = 'town'; S.screen = 'town'; FLAT = true; selected = null; hero.target = null; hero.goal = null; hero.path = [];
-  const d = at === 'inn' ? townDoor(TOWN_OBJ[0]) : at === 'mine' ? townDoor(TOWN_OBJ[2]) : [TWW - 5, 9];
+  const d = at === 'inn' ? townDoor(TOWN_OBJ[0]) : at === 'mine' ? townDoor(TOWN_OBJ[2]) : at === 'cave' ? townDoor(townObj('tcave')) : [TWW - 5, 9];
   hero.x = d[0]; hero.y = d[1]; hero.fx = -1; hero.back = true; parts2 = [];
   cam.s = 1; cam.to = null; follow = true; snapCam();
   questEvent(id); save(); renderHud(); renderDock();
@@ -4216,16 +4225,22 @@ function enterTownMine() {
   hideSheet(); townDeepFor(S.loc);
   fade = 1; SFX.stairs(); startDeep(1, 0, 1);
 }
-function leaveTownMine() { const id = S.deep.town; restoreHomeDeep(); S.mine = null; S.exiting = false; fade = .8; SFX.stairs(); enterTown(id, 'mine'); }
+function leaveTownMine() {
+  const id = S.deep.town, cave = S.deep.L <= 0; restoreHomeDeep(); S.mine = null; S.exiting = false; fade = .8; SFX.stairs();
+  if (id === 'forest') leaveCave(); else enterTown(id, cave ? 'cave' : 'mine');
+}
 // 마을 보석 동굴 (기획 97번): 그 마을 광산 기록의 깊이 0. 작은 동굴이고 사흘마다 처음 광석 수까지 다시 참
-function enterTownCave() {
-  hideSheet(); townDeepFor(S.loc);
+function enterTownCave(id = S.loc) {
+  if (id === 'forest') { const f = S.forest; f.hx = Math.round(hero.x); f.hy = Math.round(hero.y); }
+  hideSheet(); townDeepFor(id);
   S.gemCave = 1; fade = 1; SFX.stairs(); startDeep(0, 0, 1); questEvent();
 }
 // 마을 창
 let twTab = 'sell';
 function showTownObj(o) {
   const T = townHere();
+  if (o.id === 'tsmithy') { showSmithy('home'); return; }
+  if (o.id === 'tcave') { enterTownCave(); return; }
   if (o.id === 'inn') {
     const late = phaseIndex() === 3;
     // 여관 안 그림 (기획 84번): 침대(자기), 상자(창고). 창밖은 마을마다 다름
@@ -4242,7 +4257,7 @@ function showTownObj(o) {
     openSheet(ico('ic_shop') + `${T.short} 시장`, roomHtml('tmarket', []) + seg + body);
   } else if (o.id === 'tmine') {
     const kinds = [...new Set(T.ores.flat().map(([k]) => k))].slice(0, 6).map(k => `<span class="ore ${k}"></span>`).join('');
-    openSheet(ico('ic_pick') + `${T.mine} 광산`, roomHtml('mine', [{ a: 'towncave', box: [48, 150, 204, 300], name: '보석 동굴', sub: `<span class="ore ${TOWN_GEM[S.loc]}"></span>` }, { a: 'townmine', box: [236, 120, 404, 300], name: '들어가기' }]) + `<p>${kinds}</p>`);
+    openSheet(ico('ic_pick') + `${T.mine} 광산`, roomHtml('mine', [{ a: 'townmine', box: [236, 120, 404, 300], name: '들어가기' }]) + `<p>${kinds}</p>`);
   }
 }
 // 팔기 (기획 66번): 막대로 수량을 고르고 확정. w: m 떠돌이 상인, t 시장 시세, w 다른 마을 시장
@@ -4281,6 +4296,7 @@ const tT = (x, y) => {
   if (x < 0 || y < 0 || x >= TWW || y >= TWH) return H32(x * 131 + y * 977 + 5) < .45 ? (T && S.loc === 'volcano' ? 'r' : 't') : 'o';
   if (TOWN_OBJ.some(o => x >= o.gx && x < o.gx + o.w && y >= o.gy && y < o.gy + o.d)) return 'b';
   if (x === TWW - 2 && y === 9) return 'x';
+  if (TOWN_OBJ.some(o => { const d = townDoor(o); return d[0] === x && d[1] === y; })) return 'p';   // 문 앞은 늘 걸을 수 있음
   const e = Math.min(x, y, TWW - 1 - x, TWH - 1 - y), n = H32(x * 3571 + y * 7919 + 77);
   if (e < 1 + n * 1.6 && !(y === 9 && x > 14)) return S.loc === 'volcano' ? (n < .5 ? 'r' : 't') : n < .7 ? 't' : 'r';
   if (y === 9 || (x === 10 && y >= 7 && y <= 10) || (x === 5 && y >= 7 && y <= 9) || (x === 13 && y >= 6 && y <= 9)) return 'p';
@@ -4347,6 +4363,8 @@ function drawTown(c, dt) {
   list.push([4 + 4 + 3, () => townHouse(c, TOWN_OBJ[0], T, '여관')]);
   list.push([12 + 4 + 2.5, () => { const o = TOWN_OBJ[1]; prism(c, o.gx + .2, o.gy + .2, o.w - .4, o.d - .4, 0, .7, '#b08655', '#8a6a44', '#6d5030'); prism(c, o.gx + .05, o.gy + .05, o.w - .1, o.d - .1, 1.5, .18, T.roof[0], '#d4473a', '#b03a30'); [[.15, .15], [o.w - .3, .15], [.15, o.d - .3], [o.w - .3, o.d - .3]].forEach(([a, b]) => prism(c, o.gx + a, o.gy + b, .12, .12, 0, 1.5, '#8a6a44', '#7a5a34', '#5a4024')); const p = iso(o.gx + o.w / 2, o.gy + o.d / 2, 2.6); label(c, '시장', p[0], p[1], Math.max(11, TW * .16), '#f6ecdd', 'rgba(20,14,9,.75)'); }]);
   list.push([8 + 11 + 3, () => { const o = TOWN_OBJ[2]; prism(c, o.gx + .1, o.gy + .1, o.w - .2, o.d - .2, 0, 1.4, T.wall[0], T.wall[1], T.wall[2]); prism(c, o.gx + .1, o.gy + .1, o.w - .2, o.d - .2, 1.4, .25, T.roof[0], T.roof[1], T.roof[2]); const q = iso(o.gx + 1.5, o.gy + o.d - .05, 0), u = TW / 100; c.beginPath(); c.moveTo(q[0] - u * 26, q[1]); c.lineTo(q[0] - u * 26, q[1] - u * 40); c.quadraticCurveTo(q[0], q[1] - u * 64, q[0] + u * 26, q[1] - u * 40); c.lineTo(q[0] + u * 26, q[1]); c.closePath(); c.fillStyle = '#140d08'; c.fill(); c.lineWidth = Math.max(1.4, TW * .02); c.strokeStyle = OUT; c.stroke(); L(c, q[0] - u * 32, q[1] - u * 46, q[0] + u * 32, q[1] - u * 46, '#8a5a32', u * 6); const p = iso(o.gx + o.w / 2, o.gy + o.d / 2, 2.6); label(c, `${T.mine} 광산`, p[0], p[1], Math.max(11, TW * .16), '#f6ecdd', 'rgba(20,14,9,.75)'); }]);
+  { const o = townObj('tsmithy'); list.push([o.gx + o.gy + o.w + o.d - 1, () => { townHouse(c, o, T, '대장간'); const q = iso(o.gx + .7, o.gy + .5, 2.4); for (let k = 0; k < 3; k++) { const ph = (tnow * .6 + k / 3) % 1; Cc(c, q[0] + Math.sin(ph * 6 + k) * TW * .04, q[1] - ph * TW * .5, TW * (.04 + ph * .05), `rgba(90,80,72,${.45 * (1 - ph)})`); } }]); }
+  { const o = townObj('tcave'); list.push([o.gx + o.gy + o.w + o.d - 1, () => { caveMouth(c, o.gx + .5, o.gy + .5); const g = TOWN_GEM[S.loc], q = iso(o.gx + 1, o.gy + 1, 0); emo(c, 'ic_o_' + g, q[0], q[1] - TW * .3, TW * .22); label(c, '보석 동굴', q[0], q[1] + TH * .5, Math.max(11, TW * .16), '#f6ecdd', 'rgba(20,14,9,.75)'); }]); }
   list.push([hero.x + hero.y + 1.02, () => { const p = iso(hero.x + .5, hero.y + .5, 0); person(c, p[0], p[1], TW / 44, '#3d6fa8', true, 0, false); }]);
   list.sort((a, b) => a[0] - b[0]).forEach(([, f]) => f());
   if (S.rail) { const a = iso(TWW - 4, 8.7, 0), b = iso(TWW, 8.7, 0), a2 = iso(TWW - 4, 9.3, 0), b2 = iso(TWW, 9.3, 0); L(c, a[0], a[1], b[0], b[1], '#5a5f68', TW * .04); L(c, a2[0], a2[1], b2[0], b2[1], '#5a5f68', TW * .04); prism(c, TWW - 3.2, 7.2, 1.4, .8, 0, .9, '#c8a06a', '#a8804a', '#8a6a3a'); prism(c, TWW - 3.3, 7.1, 1.6, 1, .9, .15, T.roof[0], T.roof[1], T.roof[2]); }
@@ -4781,7 +4799,7 @@ function renderDock() {
   else if (scene === 'forest') minebar.innerHTML = `${fastBtn}${loc('숲', fPlace(Math.round(hero.x)), '#6fae54')}${got}${bagBtn}`;
   else if (mine && S.mine) {
     const Z = S.deep.L > 0 ? ZONES[zoneAt(S.deep.L, Math.round(hero.x), Math.round(hero.y))] : null;
-    minebar.innerHTML = `${S.deep.town ? `<button class="btn small" data-a="leave" aria-label="위로">${ico('ic_village')}</button>` : fastBtn}${Z ? loc(`${S.deep.town ? TOWNS[S.deep.town].mine + ' ' : ''}${Z.n}`, `깊이 ${S.deep.L}`, `rgb(${Z.rock.map(v => Math.min(255, v + 60))})`) : S.deep.town ? loc(`${TOWNS[S.deep.town].mine} 보석 동굴`, `${1 - S.deep.L}층`, '#9fd3ff') : loc('숲', '숲 동굴', '#6fae54')}${got}${bagBtn}`;
+    minebar.innerHTML = `${S.deep.town ? `<button class="btn small" data-a="leave" aria-label="위로">${ico('ic_village')}</button>` : fastBtn}${Z ? loc(`${S.deep.town ? TOWNS[S.deep.town].mine + ' ' : ''}${Z.n}`, `깊이 ${S.deep.L}`, `rgb(${Z.rock.map(v => Math.min(255, v + 60))})`) : S.deep.town ? loc(`${S.deep.town === 'forest' ? '신비한 숲' : TOWNS[S.deep.town].mine} 보석 동굴`, `${1 - S.deep.L}층`, '#9fd3ff') : loc('숲', '숲 동굴', '#6fae54')}${got}${bagBtn}`;
   }
 }
 let sheetClosable = true;
@@ -5034,7 +5052,7 @@ function roomSmithy(c, t) {
   rmPath(c, () => { c.moveTo(58, 300); c.lineTo(58, 236); c.quadraticCurveTo(100, 186, 142, 236); c.lineTo(142, 300); c.closePath(); }, '#2a140c');
   rmGlow(c, 100, 270, 70, `rgba(255,170,60,${.85 * fl})`);
   for (let k = 0; k < 5; k++) { const x = 72 + k * 14, h = 30 + 18 * Math.abs(Math.sin(t * 6 + k * 1.7)); rmPath(c, () => { c.moveTo(x - 10, 298); c.quadraticCurveTo(x - 4, 298 - h * .6, x, 298 - h); c.quadraticCurveTo(x + 4, 298 - h * .6, x + 10, 298); c.closePath(); }, k % 2 ? '#ffd25a' : '#ff8a3a', 0); }
-  if (S.furnace) { rmRect(c, 76, 300, 48, 14, '#3a2a24', 3, 3); const o = ORES[S.furnace.bar] || {}; rmRect(c, 82, 290, 36, 12, o.color || '#ddd', 3, 3); rmGlow(c, 100, 296, 30, 'rgba(255,230,150,.5)'); }
+  if (FUR()) { rmRect(c, 76, 300, 48, 14, '#3a2a24', 3, 3); const o = ORES[FUR().bar] || {}; rmRect(c, 82, 290, 36, 12, o.color || '#ddd', 3, 3); rmGlow(c, 100, 296, 30, 'rgba(255,230,150,.5)'); }
   // 합치기 도가니 (합칠 장신구가 생기면)
   if (fuseList().length) {
     rmPath(c, () => { c.moveTo(196, 330); c.lineTo(206, 296); c.moveTo(254, 330); c.lineTo(244, 296); }, 'none', 5);
@@ -5289,13 +5307,9 @@ function roomMine(c, t) {
   c.strokeStyle = '#5a5f68'; c.lineWidth = 4; [[296, 230], [344, 230]].forEach(([x], i) => { c.beginPath(); c.moveTo(x, 230); c.lineTo(i ? 420 : 220, H); c.stroke(); }); for (let k = 0; k < 4; k++) { const y = 240 + k * 16, w = 50 + k * 30; R(c, 320 - w / 2, y, w, 5, '#7a5530'); }
   rmPath(c, () => { c.moveTo(430, 232); c.lineTo(530, 232); c.lineTo(518, 270); c.lineTo(442, 270); c.closePath(); }, '#7a6a5a'); emo(c, 'ic_o_' + (T ? 'silver' : 'iron'), 470, 226, 30); emo(c, 'ic_o_copper', 498, 228, 28);
   [452, 508].forEach(x => { Cc(c, x, 274, 9, OUT); Cc(c, x, 274, 6, '#4a4f5a'); });
-  if (T) {   // 다른 마을: 왼쪽에 작은 보석 동굴 입구, 안쪽에 그 마을 보석이 반짝 (기획 97번)
-    rmPath(c, () => { c.moveTo(56, H); c.quadraticCurveTo(60, 168, 126, 160); c.quadraticCurveTo(196, 168, 198, H); c.closePath(); }, rock[1]);
-    rmPath(c, () => { c.moveTo(82, H); c.lineTo(82, 222); c.quadraticCurveTo(126, 180, 172, 222); c.lineTo(172, H); c.closePath(); }, '#140e0a');
-    const g = TOWN_GEM[loc]; rmGlow(c, 127, 252, 44, hexA(ORES[g].color, .28 + .1 * Math.sin(t * 2.4))); emo(c, 'ic_o_' + g, 127, 254, 34); rmStar(c, 146, 236, 4 + Math.sin(t * 4) * 1.5);
-  } else {   // 우리 마을: 깊이 팻말
+  {   // 팻말: 우리 마을은 최고 깊이, 다른 마을은 그 마을 광산 이름 (보석 동굴은 마을 밖, 기획 101번)
     rmRect(c, 120, 196, 10, 70, '#7a4a2a', 3, 3); rmRect(c, 82, 170, 86, 44, '#c08850', 6);
-    c.font = `26px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#3a2408'; c.fillText(String(S.deepest), 125, 193);
+    c.font = `26px ${FONT}`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#3a2408'; c.fillText(T ? T.mine : String(S.deepest), 125, 193);
   }
 }
 function roomTmarket(c, t) {
@@ -5405,12 +5419,14 @@ const fuseList = () => RECIPES.map((r, i) => [r, i]).filter(([[a, b]]) => owned(
 function pickCardHtml() {
   return `<div class="pkcard"><canvas width="152" height="152" data-pick='${JSON.stringify(curCfg())}'></canvas><div style="flex:1;min-width:0"><div class="nm3">${pickName()}</div>${S.pick ? qBadge(S.pickQ) : ''}${effChips(curEffMap())}<div class="st">파워 ${pickPower()}, 공격 ${power()}, 빠르기 ${Math.round((1 + swingSpd()) * 100)}%</div></div></div>`;
 }
+const furKey = () => (scene === 'town' && S.loc && S.loc !== 'home' ? S.loc : 'home');   // 용광로는 곳마다 따로 (기획 101번)
+const FUR = () => (S.furnaces || {})[furKey()] || null;
 function showSmithy(tab = smithyTab) {
   smithyTab = tab;
   const back = `<button class="btn" data-a="smTab" data-o="home">뒤로</button>`;
   if (tab === 'furnace') {
     let smelt;
-    if (S.furnace) smelt = `<div class="rowi"><span class="nm"><span class="ore ${S.furnace.bar}"></span>${ORES[S.furnace.bar].name} <small>×${S.furnace.n}</small></span><small>내일 아침</small></div>`;
+    if (FUR()) smelt = `<div class="rowi"><span class="nm"><span class="ore ${FUR().bar}"></span>${ORES[FUR().bar].name} <small>×${FUR().n}</small></span><small>내일 아침</small></div>`;
     else {
       const rows = Object.keys(SMELT).filter(o => have(o) >= SMELT_N).map(o => { const n = smeltN(o); return `<div class="rowi"><span class="nm"><span class="ore ${o}"></span>${Math.max(n, 1) * SMELT_N} <span class="ore coal"></span>${Math.max(n, 1)} ${ico('ic_arrow')} <span class="ore ${SMELT[o]}"></span>${n}</span><button class="btn small" data-a="smelt" data-o="${o}" ${n ? '' : 'disabled'}>넣기</button></div>`; }).join('');
       smelt = rows || `<p class="dim">광석 ${SMELT_N}, 석탄 1 ${ico('ic_arrow')} 주괴 1</p>`;
@@ -5444,7 +5460,7 @@ function showSmithy(tab = smithyTab) {
   const fuseOk = fuseList().filter(([[a, b]]) => owned(a) && owned(b)).length;
   const smeltable = Object.keys(SMELT).filter(o => smeltN(o) > 0).length;
   const hots = [
-    { a: 'smTab', o: 'furnace', box: [20, 92, 180, 330], name: '용광로', sub: S.furnace ? `<span class="ore ${S.furnace.bar}"></span>×${S.furnace.n}` : '', dot: !S.furnace && smeltable ? smeltable : 0 },
+    { a: 'smTab', o: 'furnace', box: [20, 92, 180, 330], name: '용광로', sub: FUR() ? `<span class="ore ${FUR().bar}"></span>×${FUR().n}` : '', dot: !FUR() && smeltable ? smeltable : 0 },
     fuseList().length ? { a: 'smTab', o: 'fuse', box: [186, 236, 264, 332], name: '합치기', dot: fuseOk } : null,
     { a: 'smTab', o: 'pick', box: [272, 168, 404, 332], name: '곡괭이', sub: pickLv() ? `+${pickLv()}` : '', dot: (nxt && hasAll(nxt.need) && S.gold >= nxt.gold) || (upc && hasAll(upc.need) && S.gold >= upc.gold) ? 1 : 0 },
     { a: 'smTab', o: 'tool', box: [288, 38, 492, 160], name: '도구', dot: nOk(['tool', 'item']) },
@@ -5454,9 +5470,9 @@ function showSmithy(tab = smithyTab) {
 }
 const smeltN = o => Math.min(FURNACE_MAX, Math.floor(have(o) / SMELT_N), have('coal'));   // 주괴 하나에 광석 5개와 석탄 1개
 function smelt(o) {
-  if (S.furnace || !SMELT[o]) return;
+  if (FUR() || !SMELT[o]) return;
   const n = smeltN(o); if (!n) return;
-  take(o, n * SMELT_N); take('coal', n); S.furnace = { bar: SMELT[o], n };
+  take(o, n * SMELT_N); take('coal', n); S.furnaces = S.furnaces || {}; S.furnaces[furKey()] = { bar: SMELT[o], n };
   SFX.stairs(); questEvent('smelt'); save(); renderHud(); showSmithy();
 }
 // 망치질: 바늘이 오가는 막대에서 가운데를 맞춰 세 번 두드림. 맞춘 정도로 품질
@@ -5509,10 +5525,13 @@ let forgeSel = null;
 const forgeIsPath = F => F.mode === 'up' && !S.path;   // 전직 (길 바꾸기는 없고 초기화만, 기획 97번)
 function forgeNeed() { const F = forgeSel; return F.mode === 'up' ? { ...(forgeIsPath(F) ? PATH_COST(PATHS[F.path].gem, F.subs) : upCost()).need } : { ...PICKS[S.pick + 1].need }; }
 const forgeGold = () => (forgeSel.mode === 'up' ? (forgeIsPath(forgeSel) ? PATH_COST('').gold : upCost().gold) : PICKS[S.pick + 1].gold);
+// 물결 길은 항구에 가 봐야 열림, 길마다 보석 나는 곳 (기획 101번)
+const GEM_AT = { fire: '화산', wave: '항구', star: '산마을', leaf: '신비한 숲' };
+const pathOpen = k => k !== 'wave' || !!(S.visited || {}).port;
 function showForge(mode, arg) {
   if ((mode === 'next' && !PICKS[S.pick + 1]) || (mode === 'up' && (S.pick < 4 || (S.path && (S.edge || 0) < EDGE_N)))) return;
   if (!forgeSel || forgeSel.mode !== mode || arg !== undefined) {
-    const byHave = Object.keys(PATHS).sort((a, b) => have(PATHS[b].gem) - have(PATHS[a].gem)), path = mode !== 'up' ? null : S.path || arg || byHave[0];
+    const byHave = Object.keys(PATHS).filter(pathOpen).sort((a, b) => have(PATHS[b].gem) - have(PATHS[a].gem)), path = mode !== 'up' ? null : S.path || arg || byHave[0];
     forgeSel = { mode, path, subs: path ? byHave.filter(k => k !== path).slice(0, 2) : [] };   // 보조는 많이 가진 보석 둘로 먼저 골라 둠
   }
   const F = forgeSel, up = mode === 'up', t = up ? 4 : S.pick + 1, isPath = up && forgeIsPath(F);
@@ -5520,14 +5539,14 @@ function showForge(mode, arg) {
   const effs = up ? pathEffMap(F.path, isPath ? F.subs : S.subs, lvNew) : {};
   const cfg = up ? pathCfg(F.path, isPath ? F.subs : S.subs || []) : { c: TIER_COL[t], hd: 'wood', ad: [], sp: 0 };
   const name = up ? `${PATHS[F.path].n} 곡괭이 +${4 + plusNew}` : PICKS[t].name;
-  const choose = isPath ? `<p class="dim">전직</p><div class="paths">${Object.entries(PATHS).map(([k, P]) => `<button class="${F.path === k ? 'on' : ''}" data-a="fsel" data-k="path" data-o="${k}"><span class="ore ${P.gem}"></span><b>${P.n}</b><small>${P.d}</small></button>`).join('')}</div>`
-    + `<p class="dim">보조 보석 ${F.subs.length}/2</p><div class="paths sub">${Object.entries(PATHS).filter(([k]) => k !== F.path).map(([k, P]) => `<button class="${F.subs.includes(k) ? 'on' : ''}" data-a="fsel" data-k="sub" data-o="${k}"><span class="ore ${P.gem}"></span><b>${P.n}</b><small>${EFF_TXT[Object.keys(SUB_EFF[k](1))[0]](Object.values(SUB_EFF[k](1))[0])}</small></button>`).join('')}</div>` : '';
+  const choose = isPath ? `<p class="dim">전직</p><div class="paths">${Object.entries(PATHS).map(([k, P]) => `<button class="${F.path === k ? 'on' : ''}" data-a="fsel" data-k="path" data-o="${k}"${pathOpen(k) ? '' : ' disabled'}><span class="ore ${P.gem}"></span><b>${P.n}</b><small>${P.d}</small><small>${pathOpen(k) ? GEM_AT[k] : ico('ic_lock') + GEM_AT[k]}</small></button>`).join('')}</div>`
+    + `<p class="dim">보조 보석 ${F.subs.length}/2</p><div class="paths sub">${Object.entries(PATHS).filter(([k]) => k !== F.path).map(([k, P]) => `<button class="${F.subs.includes(k) ? 'on' : ''}" data-a="fsel" data-k="sub" data-o="${k}"${pathOpen(k) ? '' : ' disabled'}><span class="ore ${P.gem}"></span><b>${P.n}</b><small>${EFF_TXT[Object.keys(SUB_EFF[k](1))[0]](Object.values(SUB_EFF[k](1))[0])}</small></button>`).join('')}</div>` : '';
   const need = forgeNeed(), ok = hasAll(need) && S.gold >= forgeGold() && (!isPath || F.subs.length === 2);
   const body = `<div class="forgeui"><div class="bench${cfg.sp ? ' sp' : ''}"><i class="circ c1"></i><i class="circ c2"></i><canvas width="360" height="360" data-pick='${JSON.stringify(cfg)}'></canvas></div>${choose}<p class="pvname">${name}</p>${statBars(statFor(S.pick || 0, curEffMap()), statFor(t, effs, plusNew))}${effChips(effs)}<div class="costline">${needHtml(need, forgeGold())}</div></div>`;
   openSheet(ico('ic_hearth') + (up ? (isPath ? '전직' : '강화') : '곡괭이 공방'), body, `<button class="btn" data-a="smithyBack">뒤로</button><button class="btn primary" data-a="forgeGo"${ok ? '' : ' disabled'}>망치질</button>`);
 }
 function forgeSelect(k, id) {
-  const F = forgeSel; if (!F || !PATHS[id] || S.path) return;
+  const F = forgeSel; if (!F || !PATHS[id] || S.path || !pathOpen(id)) return;
   if (k === 'sub') { if (id === F.path) return; F.subs = F.subs.includes(id) ? F.subs.filter(v => v !== id) : [...F.subs, id].slice(-2); }   // 둘까지, 셋째를 고르면 먼저 고른 것이 빠짐
   else { F.path = id; F.subs = F.subs.filter(v => v !== id); }
   showForge(F.mode);
