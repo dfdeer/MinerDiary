@@ -1204,6 +1204,13 @@ const shot = process.argv[2];
     const cv = await gp.evaluate(() => { const r = {}; S.restored.push('gate'); S.visited = { mtn: 1, port: 1, volcano: 1 };
       for (const t of ['port', 'volcano', 'mtn']) { enterTown(t, 'road'); showTownObj(TOWN_OBJ[2]); const hot = !!document.querySelector('#sheet .room [data-a="towncave"]'); enterTownCave(); const c = {}; for (let y = -16; y <= 16; y++) for (let x = -16; x <= 16; x++) { const o = mO(x, y); if (o) c[o] = 1; } r[t] = { hot, gem: Object.keys(c).filter(k => ['sapphire', 'ruby', 'diamond', 'emerald'].includes(k)).join() }; ascendAt(0, 0); r[t].back = window.MinerDiary.scene() === 'town' && !S.deep.town; }
       S.loc = 'home'; restoreHomeDeep(); for (const pk of [0, 4]) { S.pick = pk; startDeep(0, 0, 1); let e = 0; for (let y = -16; y <= 16; y++) for (let x = -16; x <= 16; x++) if (mO(x, y) === 'emerald') e++; r['home' + pk] = e; } toVillage(); return r; });
+    // 동굴 층 (12/1): 마을마다 1~3층 무작위, 아래층이 남으면 구멍, 맨 아래층엔 없음, 올라오면 마을로
+    const fl = await gp.evaluate(() => { const r = {}; S.restored.includes('gate') || S.restored.push('gate'); enterTown('port', 'road'); townDeepFor('port'); S.deep.caveN = 2; restoreHomeDeep(); enterTownCave();
+      const hole = () => { for (let y = -16; y <= 16; y++) for (let x = -16; x <= 16; x++) if (mT(x, y) === 'd') return [x, y]; return null; };
+      const h0 = hole(); r.h0 = !!h0; if (h0) descendAt(h0[0], h0[1]); renderDock(); r.L1 = S.deep.L; r.label = document.getElementById('minebar').textContent.includes('2층'); r.h1 = !!hole();
+      ascendAt(0, 0); r.L2 = S.deep.L; ascendAt(0, 0); r.back = window.MinerDiary.scene() === 'town';
+      r.rnd = [...Array(12)].map(() => { delete S.townDeep.volcano; townDeepFor('volcano'); restoreHomeDeep(); return S.townDeep.volcano.caveN; }); return r; });
+    ok(fl.h0 && fl.L1 === -1 && fl.label && !fl.h1 && fl.L2 === 0 && fl.back && Math.min(...fl.rnd) >= 1 && Math.max(...fl.rnd) <= 3 && new Set(fl.rnd).size > 1, `보석 동굴은 마을마다 1~3층 무작위, 구멍으로 2층, 맨 아래층엔 구멍 없음, 올라오면 마을 (${JSON.stringify(fl)})`);
     ok(cv.port.gem === 'sapphire' && cv.volcano.gem === 'ruby' && cv.mtn.gem === 'diamond' && cv.port.hot && cv.port.back && cv.home0 === 0 && cv.home4 > 0, `항구 사파이어, 화산 루비, 산마을 다이아몬드 보석 동굴과 숲 동굴 에메랄드(금 곡괭이부터) (${JSON.stringify(cv)})`);
     await gp.evaluate(() => { closeSheet(); S.introSeen = true; S.gold = 99999; S.inv.sapphireGem = 2; S.restored.push('jewel'); applyRestored(); S.inv.sapphire = 1; showJewel(); });
     ok(await gp.locator('#sheet .cards [data-a="cut"][data-o="sapphire"]').count() === 1, '세공소 그림 아래에 가진 깊은 원석 깎기 카드');

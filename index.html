@@ -875,11 +875,11 @@ function regrowOre(D) {
       D.ore = D.ore || {};
       // 상한: 숲 동굴은 처음 광석 수까지, 광산 층은 굴 둘레 벽의 3분의 1까지
       let room;
-      if (L === 0) { let first = 0, now = 0; for (let y = -16; y <= 16; y++) for (let x = -16; x <= 16; x++) { if (dBase(0, x, y) === 'r' && dOre(0, x, y)) first++; const t = mT(x, y); if ((t === 'r' || t === 'h') && mO(x, y)) now++; } room = first - now; }
+      if (L <= 0) { let first = 0, now = 0; for (let y = -16; y <= 16; y++) for (let x = -16; x <= 16; x++) { if (dBase(L, x, y) === 'r' && dOre(L, x, y)) first++; const t = mT(x, y); if ((t === 'r' || t === 'h') && mO(x, y)) now++; } room = first - now; }
       else { const wall = [...seenC].filter(k => { const [, a, b] = k.split(',').map(Number); const t = mT(a, b); return (t === 'r' || t === 'h') && seenGet(a, b); }); room = Math.floor(wall.length / 3) - (wall.length - cand.length); }
-      for (let n = Math.min(L === 0 ? 6 : 3, room); n > 0 && cand.length; n--) {
+      for (let n = Math.min(L <= 0 ? 6 : 3, room); n > 0 && cand.length; n--) {
         const [a, b] = cand.splice(rnd(cand.length), 1)[0];
-        D.ore[dKey(L, a, b)] = L === 0 ? caveOre(Math.random()) : pickFrom(D.town ? TOWNS[D.town].ores[zoneAt(L, a, b)] : ZONES[zoneAt(L, a, b)].ores, Math.random());
+        D.ore[dKey(L, a, b)] = L <= 0 ? caveOre(Math.random(), L) : pickFrom(D.town ? TOWNS[D.town].ores[zoneAt(L, a, b)] : ZONES[zoneAt(L, a, b)].ores, Math.random());
       }
     });
   } finally { D.L = L0; S.deep = S0; }
@@ -2390,17 +2390,19 @@ function roomAt(L, x, y, s) {
 }
 // 처음 생긴 모양 (판 칸은 S.deep.dug가 덮음)
 // 숲 동굴 (기획 41번): 반지름 13칸쯤의 작은 굴. 바깥은 캘 수 없는 벽(w), 구멍은 없고 보물 상자 둘
-function caveBase(x, y, s) {
+// 동굴 (기획 97번, 12/1): 깊이 0이 들어가는 층, 마을 보석 동굴은 -1, -2층까지 무작위(caveN). 아래층이 남았으면 바깥쪽에 아래로 가는 구멍
+function caveBase(x, y, s, L = 0) {
   const r = Math.hypot(x, y), lim = 11 + vnoise(Math.atan2(y, x) * 2 + 9, 0, s + 3) * 5;
   if (r > lim) return 'w';
-  if (r < 2.5) return x === 0 && y === 0 ? 'u' : 'f';
+  if (r < 2.5) return x === 0 && y === 0 && L === 0 ? 'u' : 'f';
+  if (L > 1 - ((S.deep && S.deep.caveN) || 1)) { const a = H32(s + 5) * Math.PI * 2, hx = Math.round(Math.cos(a) * 8), hy = Math.round(Math.sin(a) * 8), m = Math.max(Math.abs(x - hx), Math.abs(y - hy)); if (m === 0) return 'd'; if (m === 1) return 'f'; }
   for (const [cx, cy] of [[7, -5], [-6, 7]]) { const m = Math.max(Math.abs(x - cx), Math.abs(y - cy)); if (m === 0) return 'T'; if (m === 1) return 'f'; if (m === 2) return 'r'; }
   const v = vnoise(x / 4.5, y / 4.5, s) * .7 + vnoise(x / 2, y / 2, s + 7) * .3, tun = Math.abs(vnoise(x / 7, y / 7, s + 13) - .5);
   return v > .62 || tun < .06 ? 'f' : 'r';
 }
 function dBase(L, x, y) {
   const s = (S.deep.seed + L * 101) | 0;
-  if (L === 0) return caveBase(x, y, s);
+  if (L <= 0) return caveBase(x, y, s, L);
   if (L === 1) {
     if (Math.hypot(x, y) < 3.2) return x === 0 && y === 0 ? 'u' : 'f';
     // 처음 구멍까지는 늘 이어진 길이 있음
@@ -2416,7 +2418,7 @@ function dBase(L, x, y) {
 }
 function dOre(L, x, y) {
   const s = (S.deep.seed + L * 101) | 0;
-  if (L === 0) return dBase(0, x, y) === 'w' || hh(x, y, s + 11) > .16 ? '' : caveOre(hh(x, y, s + 19));   // 동굴: caveOre
+  if (L <= 0) return dBase(L, x, y) === 'w' || hh(x, y, s + 11) > (S.deep.caveDen || .16) ? '' : caveOre(hh(x, y, s + 19), L);   // 동굴: caveOre
   if (phase === 3 && hh(x, y, s + 17) < .004 * (1 + accEff('moonx'))) return 'moon';   // 새벽에만 보이는 월광석
   // 광맥 줄기: 굵은 무늬를 따라 같은 광석이 줄줄이 박힘 (하나를 찾으면 이어서 캘 수 있게). 가끔 외톨이 광석
   // 깊이 5 아래로는 구역이 더 바뀌지 않으니, 깊을수록 광맥과 외톨이 광석이 조금씩 촘촘해짐 (기획 86번, 깊이 25에서 약 두 배로 끝)
@@ -2428,7 +2430,7 @@ function dOre(L, x, y) {
 // 동굴(깊이 0) 광석 (기획 97번): 우리 마을 숲 동굴은 구리와 석탄(금 곡괭이부터 에메랄드도 가끔),
 // 다른 마을 보석 동굴은 그 마을 보석(항구 사파이어, 화산 루비, 산마을 다이아몬드)과 수정, 자수정
 const TOWN_GEM = { port: 'sapphire', volcano: 'ruby', mtn: 'diamond' };
-function caveOre(r) { const t = S.deep && S.deep.town; if (t) return r < .3 ? TOWN_GEM[t] : r < .7 ? 'crystal' : 'amethyst'; if ((S.pick || 0) >= 4 && r < .15) return 'emerald'; return r < .6 ? 'copper' : 'coal'; }
+function caveOre(r, L = 0) { const D = S.deep, t = D && D.town; if (t) { const g = Math.min(.6, (D.caveRich || .3) + .08 * -L); return r < g ? TOWN_GEM[t] : r < g + (1 - g) * .55 ? 'crystal' : 'amethyst'; } if ((S.pick || 0) >= 4 && r < .15) return 'emerald'; return r < .6 ? 'copper' : 'coal'; }
 const dKey = (L, x, y) => L + ',' + x + ',' + y;
 const mT = (x, y) => { const d = S.deep.dug[dKey(S.deep.L, x, y)]; return d || dBase(S.deep.L, x, y); };
 const mO = (x, y) => { const k = dKey(S.deep.L, x, y); if (S.deep.ore && k in S.deep.ore) return S.deep.ore[k]; return S.deep.dug[k] ? '' : ROCKISH(dBase(S.deep.L, x, y)) ? dOre(S.deep.L, x, y) : ''; };
@@ -2589,7 +2591,7 @@ function startDeep(L, x, y) {
   hero.x = x; hero.y = y; hero.path = []; hero.target = null; hero.dig = null; hero.goal = null; hero.fx = 1; hero.back = false;
   if (L >= 10 && S.acc.slots < 3) { S.acc.slots = 3; toast(`${ico('ic_ring')}장착 칸 3`); }
   mineSee(); cam.s = 1; cam.to = null; follow = true; snapCam();
-  questEvent(L === 0 ? 'cave' : 'enter'); save(); renderHud(); renderDock();
+  questEvent(L <= 0 ? 'cave' : 'enter'); save(); renderHud(); renderDock();
 }
 // 숲 동굴 드나들기
 function enterCave() {
@@ -2622,6 +2624,12 @@ const leaveMine = () => toVillage('mine');
 // 내려가고 올라가기: 구멍으로 내려가면 그 자리에 위로 가는 줄이 생김
 function descendAt(x, y) {
   const L = S.deep.L;
+  if (L <= 0) {   // 동굴 아래층으로 (층은 -1, -2로 셈)
+    const D = S.deep, L2 = L - 1;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) D.dug[dKey(L2, x + dx, y + dy)] = 'f';
+    D.dug[dKey(L2, x, y)] = 'u'; (D.ups[L2] = D.ups[L2] || []).some(([a, b]) => a === x && b === y) || D.ups[L2].push([x, y]);
+    fade = .8; SFX.stairs(); startDeep(L2, x, y + 1); toast(`동굴 ${1 - L2}층`); return;
+  }
   if (L >= maxFloor()) { toast(`${PICKS.find(p => p.floor > L).name} 필요`); SFX.deny(); return; }
   const D = S.deep, L2 = L + 1;
   for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) D.dug[dKey(L2, x + dx, y + dy)] = 'f';
@@ -2630,13 +2638,14 @@ function descendAt(x, y) {
   fade = .8; SFX.stairs(); startDeep(L2, x, y + 1); toast(`깊이 ${L2}`);
 }
 function ascendAt(x, y) {
+  if (S.deep.L < 0) { const L = S.deep.L + 1; fade = .8; SFX.stairs(); startDeep(L, x, y); toast(`동굴 ${1 - L}층`); if (S.exiting) setTimeout(goExit, 400); return; }
   if (S.deep.L === 0) { if (S.deep.town) leaveTownMine(); else leaveCave(); return; }
   if (S.deep.L === 1) { if (S.deep.town) leaveTownMine(); else toVillage('mine'); return; }
   const L = S.deep.L - 1; fade = .8; SFX.stairs(); startDeep(L, x, y); toast(`깊이 ${L}`);
   if (S.exiting) setTimeout(goExit, 400);
 }
 // 이 층에서 위로 가는 곳 (깊이 1은 입구)
-function upsHere() { return S.deep.L <= 1 ? [[0, 0]] : (S.deep.ups[S.deep.L] || []); }
+function upsHere() { return S.deep.L === 0 || S.deep.L === 1 ? [[0, 0]] : (S.deep.ups[S.deep.L] || []); }
 function nearest(list) { let best = null, bd = 1e9; list.forEach(([a, b]) => { const d = Math.hypot(a - hero.x, b - hero.y); if (d < bd) { bd = d; best = [a, b]; } }); return best; }
 // 가장 가까운 내려가는 구멍 (깊이 추): 주변 40칸을 훑고, 걸음마다 다시 훑지 않게 기억
 let holeCache = null;
@@ -4169,18 +4178,21 @@ function homeFromTown() {
 }
 // 마을 광산 기록으로 되돌림 (다른 마을 광산에서 나올 때, 귀환서, 쓰러짐)
 function restoreHomeDeep() { if (S.deepMain) { S.townDeep = S.townDeep || {}; S.townDeep[S.deep.town] = S.deep; S.deep = S.deepMain; S.deepMain = null; } }
-function enterTownMine() {
-  hideSheet(); const id = S.loc; S.townDeep = S.townDeep || {};
-  if (!S.townDeep[id]) S.townDeep[id] = { seed: (Math.random() * 1e6) | 0, L: 1, x: 0, y: 1, dug: {}, seen: {}, ups: {}, camps: [], lastCamp: null, steps: 0, town: id };
+// 다른 마을 광산 기록. 보석 동굴은 마을마다 처음 만들 때 무작위: 층 수 1~3, 보석 비율 12~30%(아래층마다 +8%), 광석 촘촘함 (12/1 사용자 결정, 들어가 봐야 아는 재미)
+function townDeepFor(id) {
+  S.townDeep = S.townDeep || {};
+  if (!S.townDeep[id]) S.townDeep[id] = { seed: (Math.random() * 1e6) | 0, L: 1, x: 0, y: 1, dug: {}, seen: {}, ups: {}, camps: [], lastCamp: null, steps: 0, town: id,
+    caveN: 1 + rnd(3), caveRich: Math.round((.12 + Math.random() * .18) * 100) / 100, caveDen: Math.round((.07 + Math.random() * .07) * 100) / 100 };
   if (!S.deep.town) { S.deepMain = S.deep; S.deep = S.townDeep[id]; }
+}
+function enterTownMine() {
+  hideSheet(); townDeepFor(S.loc);
   fade = 1; SFX.stairs(); startDeep(1, 0, 1);
 }
 function leaveTownMine() { const id = S.deep.town; restoreHomeDeep(); S.mine = null; S.exiting = false; fade = .8; SFX.stairs(); enterTown(id, 'mine'); }
 // 마을 보석 동굴 (기획 97번): 그 마을 광산 기록의 깊이 0. 작은 동굴이고 사흘마다 처음 광석 수까지 다시 참
 function enterTownCave() {
-  hideSheet(); const id = S.loc; S.townDeep = S.townDeep || {};
-  if (!S.townDeep[id]) S.townDeep[id] = { seed: (Math.random() * 1e6) | 0, L: 1, x: 0, y: 1, dug: {}, seen: {}, ups: {}, camps: [], lastCamp: null, steps: 0, town: id };
-  if (!S.deep.town) { S.deepMain = S.deep; S.deep = S.townDeep[id]; }
+  hideSheet(); townDeepFor(S.loc);
   S.gemCave = 1; fade = 1; SFX.stairs(); startDeep(0, 0, 1); questEvent();
 }
 // 마을 창
@@ -4741,8 +4753,8 @@ function renderDock() {
   else if (scene === 'hunt') minebar.innerHTML = `${fastBtn}${loc(S.hunt && S.hunt.raid ? '성벽 문' : '성 밖', S.hunt && S.hunt.raid ? '습격 막기' : S.hunt && S.hunt.stage !== undefined ? `${stageOf().n} ${S.hunt.stage + 1}단계` : '들판', '#ef7a62')}${got}${bagBtn}`;
   else if (scene === 'forest') minebar.innerHTML = `${fastBtn}${loc('숲', fPlace(Math.round(hero.x)), '#6fae54')}${got}${bagBtn}`;
   else if (mine && S.mine) {
-    const Z = S.deep.L ? ZONES[zoneAt(S.deep.L, Math.round(hero.x), Math.round(hero.y))] : null;
-    minebar.innerHTML = `${S.deep.town ? `<button class="btn small" data-a="leave" aria-label="위로">${ico('ic_village')}</button>` : fastBtn}${Z ? loc(`${S.deep.town ? TOWNS[S.deep.town].mine + ' ' : ''}${Z.n}`, `깊이 ${S.deep.L}`, `rgb(${Z.rock.map(v => Math.min(255, v + 60))})`) : loc('숲', '숲 동굴', '#6fae54')}${got}${bagBtn}`;
+    const Z = S.deep.L > 0 ? ZONES[zoneAt(S.deep.L, Math.round(hero.x), Math.round(hero.y))] : null;
+    minebar.innerHTML = `${S.deep.town ? `<button class="btn small" data-a="leave" aria-label="위로">${ico('ic_village')}</button>` : fastBtn}${Z ? loc(`${S.deep.town ? TOWNS[S.deep.town].mine + ' ' : ''}${Z.n}`, `깊이 ${S.deep.L}`, `rgb(${Z.rock.map(v => Math.min(255, v + 60))})`) : S.deep.town ? loc(`${TOWNS[S.deep.town].mine} 보석 동굴`, `${1 - S.deep.L}층`, '#9fd3ff') : loc('숲', '숲 동굴', '#6fae54')}${got}${bagBtn}`;
   }
 }
 let sheetClosable = true;
