@@ -498,16 +498,19 @@ const PATHS = {
   star: { n: '별', gem: 'diamondGem', col: '#dceaf6', hd: 'wood', d: '캐기', eff: lv => ({ pow: 10 * lv, hard: 1 + Math.floor(lv / 4) }) },
   leaf: { n: '숲', gem: 'emeraldGem', col: '#3ed88a', hd: 'oldwood', d: '채집', eff: lv => ({ forestFree: 1, luck: Math.round(3 * lv) / 100 }) },
 };
-const PATH_COST = gem => ({ need: { [gem]: 3, goldBar: 3 }, gold: 5000 });
+// 보조 보석 (12/1 사용자 결정): 전직할 때 다른 길 보석 둘을 보조로 고르면 그 보석의 작은 부가 효과가 붙고, 강화마다 보조 보석도 조금씩 듦
+const SUB_EFF = { fire: lv => ({ atk: 1 + lv }), wave: lv => ({ magnet: Math.round(2 * lv) / 100 }), star: lv => ({ pow: 4 * lv }), leaf: lv => ({ luck: Math.round(1.5 * lv * 10) / 1000 }) };
+const PATH_COST = (gem, subs = []) => { const need = { [gem]: 3, goldBar: 3 }; subs.forEach(k => { need[PATHS[k].gem] = 1; }); return { need, gold: 5000 }; };
 const UP_BARS = ['copperBar', 'ironBar', 'silverBar', 'goldBar'];
-const upCost = () => { const k = S.plus || 0, P = PATHS[S.path]; return { need: { [UP_BARS[k % 4]]: 3 + Math.floor(k / 2), [P.gem]: 1 + Math.floor(k / 3) }, gold: Math.round(3000 * Math.pow(1.22, k - 1) / 50) * 50 }; };
+const upCost = () => { const k = S.plus || 0, P = PATHS[S.path], need = { [UP_BARS[k % 4]]: 3 + Math.floor(k / 2), [P.gem]: 1 + Math.floor(k / 3) }; (S.subs || []).forEach(sk => { need[PATHS[sk].gem] = 1 + Math.floor(k / 5); }); return { need, gold: Math.round(3000 * Math.pow(1.22, k - 1) / 50) * 50 }; };
 const plusLuck = () => (S.plus || 0) * .01;
 const pickLv = () => (S.pick || 0) + (S.plus || 0);
 const pickPower = () => Math.round(PICK_POW[S.pick || 0] * QUAL_POW[S.pickQ || 0]) + (S.plus || 0) * 5 + accEff('pow');
 const canHard = () => pickPower() >= HARD_POW;
 const maxFloor = () => PK().floor;
 const TIER_COL = ['#8a8f96', '#e0894a', '#aeb7c2', '#e6edf4', '#f5cf45'];   // 보통 곡괭이 머리 빛깔 (낡은, 구리, 철, 은, 금)
-function pickEff(k) { if (!S || !S.path || !PATHS[S.path]) return 0; return PATHS[S.path].eff(S.pathLv || 1)[k] || 0; }
+const pathEffMap = (path, subs, lv) => { const m = { ...PATHS[path].eff(lv) }; (subs || []).forEach(sk => Object.entries(SUB_EFF[sk](lv)).forEach(([k, v]) => { m[k] = Math.round(((m[k] || 0) + v) * 1000) / 1000; })); return m; };
+function pickEff(k) { if (!S || !S.path || !PATHS[S.path]) return 0; return pathEffMap(S.path, S.subs, S.pathLv || 1)[k] || 0; }
 const pickName = () => (S.path && PATHS[S.path] ? `${PATHS[S.path].n} 곡괭이 +${pickLv()}` : PK().name);
 // 곡괭이질 빠르기 (기획 71번): 품질, 자루, 추가 재료, 장갑, 특수 효과에서 오르고 최대 +40%
 const SPD_MAX = .4, swingSpd = () => Math.min(SPD_MAX, [0, .05, .1][S.pickQ || 0] + accEff('spd'));
@@ -5420,11 +5423,11 @@ let hammer = null;
 const effMap = list => { const m = {}; list.forEach(e => Object.entries(e).forEach(([k, v]) => { m[k] = (m[k] || 0) + v; })); return m; };
 const effSum = list => Object.entries(effMap(list)).map(([k, v]) => EFF_TXT[k](v)).join(', ');
 const effChips = m => { const t = Object.entries(m).map(([k, v]) => `<span>${EFF_TXT[k](v)}</span>`).join(''); return t ? `<div class="effs">${t}</div>` : ''; };
-const curEffMap = () => (S.path && PATHS[S.path] ? PATHS[S.path].eff(S.pathLv || 1) : {});
+const curEffMap = () => (S.path && PATHS[S.path] ? pathEffMap(S.path, S.subs, S.pathLv || 1) : {});
 function pickEffTxt() { return Object.entries(curEffMap()).map(([k, v]) => EFF_TXT[k](v)).join(', '); }
 // 곡괭이 그림 (기획 72번, 97번): 머리 빛깔은 단계(1~4강) 또는 길 빛깔, 길이면 자루와 박힌 보석과 빛
-const pathCfg = key => ({ c: PATHS[key].col, hd: PATHS[key].hd, ad: [PATHS[key].gem], sp: 1 });
-const curCfg = () => (S.path && PATHS[S.path] ? pathCfg(S.path) : { c: TIER_COL[S.pick || 0], hd: 'wood', ad: [], sp: 0 });
+const pathCfg = (key, subs = []) => ({ c: PATHS[key].col, hd: PATHS[key].hd, ad: [...subs.map(k => PATHS[k].gem), PATHS[key].gem].slice(-3), sp: 1 });   // 보조 둘은 양옆, 내 길 보석은 가운데
+const curCfg = () => (S.path && PATHS[S.path] ? pathCfg(S.path, S.subs || []) : { c: TIER_COL[S.pick || 0], hd: 'wood', ad: [], sp: 0 });
 const hexA = (h, a) => `rgba(${parseInt(h.slice(1, 3), 16)},${parseInt(h.slice(3, 5), 16)},${parseInt(h.slice(5, 7), 16)},${a})`;
 function drawPickArt(c, W, g) {
   c.clearRect(0, 0, W, W); c.save(); c.translate(W / 2, W / 2 + W * .05); c.scale(W / 100, W / 100); c.rotate(-.62);
@@ -5463,25 +5466,31 @@ function statBars(cur, nw) {
 // 곡괭이 공방 (기획 73번, 97번): 작업대 가운데 다음 곡괭이 그림, 오르는 능력, 재료와 돈, 망치질. 5강(전직)은 위에서 길(보석)을 고름
 let forgeSel = null;
 const forgeIsPath = F => F.mode === 'up' && !S.path;   // 전직 (길 바꾸기는 없고 초기화만, 기획 97번)
-function forgeNeed() { const F = forgeSel; return F.mode === 'up' ? { ...(forgeIsPath(F) ? PATH_COST(PATHS[F.path].gem) : upCost()).need } : { ...PICKS[S.pick + 1].need }; }
+function forgeNeed() { const F = forgeSel; return F.mode === 'up' ? { ...(forgeIsPath(F) ? PATH_COST(PATHS[F.path].gem, F.subs) : upCost()).need } : { ...PICKS[S.pick + 1].need }; }
 const forgeGold = () => (forgeSel.mode === 'up' ? (forgeIsPath(forgeSel) ? PATH_COST('').gold : upCost().gold) : PICKS[S.pick + 1].gold);
 function showForge(mode, arg) {
   if ((mode === 'next' && !PICKS[S.pick + 1]) || (mode === 'up' && S.pick < 4)) return;
   if (!forgeSel || forgeSel.mode !== mode || arg !== undefined) {
-    const first = Object.keys(PATHS).find(k => have(PATHS[k].gem) > 0) || 'fire';
-    forgeSel = { mode, path: mode !== 'up' ? null : S.path || arg || first };
+    const byHave = Object.keys(PATHS).sort((a, b) => have(PATHS[b].gem) - have(PATHS[a].gem)), path = mode !== 'up' ? null : S.path || arg || byHave[0];
+    forgeSel = { mode, path, subs: path ? byHave.filter(k => k !== path).slice(0, 2) : [] };   // 보조는 많이 가진 보석 둘로 먼저 골라 둠
   }
   const F = forgeSel, up = mode === 'up', t = up ? 4 : S.pick + 1, isPath = up && forgeIsPath(F);
   const lvNew = up ? (isPath ? 1 : (S.pathLv || 1) + 1) : 0, plusNew = up ? (S.plus || 0) + 1 : 0;
-  const effs = up ? PATHS[F.path].eff(lvNew) : {};
-  const cfg = up ? pathCfg(F.path) : { c: TIER_COL[t], hd: 'wood', ad: [], sp: 0 };
+  const effs = up ? pathEffMap(F.path, isPath ? F.subs : S.subs, lvNew) : {};
+  const cfg = up ? pathCfg(F.path, isPath ? F.subs : S.subs || []) : { c: TIER_COL[t], hd: 'wood', ad: [], sp: 0 };
   const name = up ? `${PATHS[F.path].n} 곡괭이 +${4 + plusNew}` : PICKS[t].name;
-  const choose = isPath ? `<div class="paths">${Object.entries(PATHS).map(([k, P]) => `<button class="${F.path === k ? 'on' : ''}" data-a="fsel" data-o="${k}"><span class="ore ${P.gem}"></span><b>${P.n}</b><small>${P.d}</small></button>`).join('')}</div>` : '';
-  const need = forgeNeed(), ok = hasAll(need) && S.gold >= forgeGold();
+  const choose = isPath ? `<p class="dim">길</p><div class="paths">${Object.entries(PATHS).map(([k, P]) => `<button class="${F.path === k ? 'on' : ''}" data-a="fsel" data-k="path" data-o="${k}"><span class="ore ${P.gem}"></span><b>${P.n}</b><small>${P.d}</small></button>`).join('')}</div>`
+    + `<p class="dim">보조 ${F.subs.length}/2</p><div class="paths sub">${Object.entries(PATHS).filter(([k]) => k !== F.path).map(([k, P]) => `<button class="${F.subs.includes(k) ? 'on' : ''}" data-a="fsel" data-k="sub" data-o="${k}"><span class="ore ${P.gem}"></span><b>${P.n}</b><small>${EFF_TXT[Object.keys(SUB_EFF[k](1))[0]](Object.values(SUB_EFF[k](1))[0])}</small></button>`).join('')}</div>` : '';
+  const need = forgeNeed(), ok = hasAll(need) && S.gold >= forgeGold() && (!isPath || F.subs.length === 2);
   const body = `<div class="forgeui"><div class="bench${cfg.sp ? ' sp' : ''}"><i class="circ c1"></i><i class="circ c2"></i><canvas width="360" height="360" data-pick='${JSON.stringify(cfg)}'></canvas></div>${choose}<p class="pvname">${name}</p>${statBars(statFor(S.pick || 0, curEffMap()), statFor(t, effs, plusNew))}${effChips(effs)}<div class="costline">${needHtml(need, forgeGold())}</div></div>`;
   openSheet(ico('ic_hearth') + (up ? (isPath ? '전직' : '강화') : '곡괭이 공방'), body, `<button class="btn" data-a="smithyBack">뒤로</button><button class="btn primary" data-a="forgeGo"${ok ? '' : ' disabled'}>망치질</button>`);
 }
-function forgeSelect(k, id) { if (!forgeSel || !PATHS[id] || S.path) return; forgeSel.path = id; showForge(forgeSel.mode); }
+function forgeSelect(k, id) {
+  const F = forgeSel; if (!F || !PATHS[id] || S.path) return;
+  if (k === 'sub') { if (id === F.path) return; F.subs = F.subs.includes(id) ? F.subs.filter(v => v !== id) : [...F.subs, id].slice(-2); }   // 둘까지, 셋째를 고르면 먼저 고른 것이 빠짐
+  else { F.path = id; F.subs = F.subs.filter(v => v !== id); }
+  showForge(F.mode);
+}
 function startHammer() {
   const F = forgeSel; if (!F || !hasAll(forgeNeed()) || S.gold < forgeGold()) return;
   const P = F.mode === 'up' ? PICKS[4] : PICKS[S.pick + 1];
@@ -5491,7 +5500,7 @@ function startHammer() {
 function pathReset() {
   if (!S.path) return; const sp = S.pathSpent || { gold: 0, items: {} };
   Object.entries(sp.items).forEach(([k, n]) => give(k, n)); S.gold += sp.gold;
-  S.path = null; S.pathLv = 0; S.plus = 0; S.pathSpent = null;
+  S.path = null; S.subs = []; S.pathLv = 0; S.plus = 0; S.pathSpent = null;
   SFX.stairs(); toast(`${ico('ic_pick')}${pickName()}`); save(); renderHud(); renderDock(); showSmithy('pick');
 }
 // 막대 놀이: period 바늘이 한 번 오가는 초(두드릴 때마다 빨라짐), zone 맞는 칸 넓이, done(품질 0~2)
@@ -5524,7 +5533,7 @@ function finishForge(q) {
   if (F.mode === 'up') {
     // 전직부터 쓴 것은 모두 적어 둠 (전직 초기화 때 돌려줌)
     const sp = S.pathSpent || (S.pathSpent = { gold: 0, items: {} }); sp.gold += gold; Object.entries(need).forEach(([k, n]) => { sp.items[k] = (sp.items[k] || 0) + n; });
-    if (forgeIsPath(F)) { S.plus = 1; S.path = F.path; S.pathLv = 1; news = `${PATHS[F.path].n}의 길`; }
+    if (forgeIsPath(F)) { S.plus = 1; S.path = F.path; S.subs = [...F.subs]; S.pathLv = 1; news = `${PATHS[F.path].n}의 길`; }
     else { S.plus = (S.plus || 0) + 1; S.pathLv = (S.pathLv || 1) + 1; }
     S.pickQ = q; questEvent();
   } else { S.pick += 1; S.pickQ = q; questEvent('pick'); }

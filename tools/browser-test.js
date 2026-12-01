@@ -986,26 +986,32 @@ const shot = process.argv[2];
 
   // 13-3. 곡괭이 전직과 강화 (기획 97번): 금 곡괭이 다음 5강에서 보석으로 길을 고르고, 강화는 주괴와 내 길 보석, 길을 바꾸면 길 효과만 처음부터
   {
-    await page.evaluate(() => { closeSheet(); S.pick = 4; S.pickQ = 0; S.path = null; S.pathLv = 0; S.plus = 0; Object.assign(S.inv, { rubyGem: 6, sapphireGem: 4, goldBar: 9, ironBar: 9 }); S.gold += 20000; renderHud(); });
+    await page.evaluate(() => { closeSheet(); S.pick = 4; S.pickQ = 0; S.path = null; S.pathLv = 0; S.plus = 0; Object.assign(S.inv, { rubyGem: 6, sapphireGem: 4, diamondGem: 4, emeraldGem: 0, goldBar: 9, ironBar: 9 }); S.gold += 20000; renderHud(); });
     await smithy('pick');
     ok(await page.locator('#sheet [data-a="forgeUp"]').count() === 1 && await page.locator('#sheet [data-a="codex"],#sheet [data-a="forgeSp"]').count() === 0, '금 곡괭이 다음엔 전직 단추 (특수 곡괭이와 도감은 없음)');
     await page.click('#sheet [data-a="forgeUp"]');
-    ok(await page.locator('#sheet .paths button').count() === 4, '전직 창에서 길 넷(불꽃, 물결, 별, 숲)을 보석으로 고름');
-    await page.click('#sheet .paths [data-o="fire"]'); await page.click('#sheet [data-a="forgeGo"]'); await hitQ(page);
-    const r1 = await page.evaluate(() => ({ path: S.path, plus: S.plus, lv: S.pathLv, name: pickName(), atk: power(), gem: have('rubyGem') }));
-    ok(r1.path === 'fire' && r1.plus === 1 && r1.lv === 1 && r1.name === '불꽃 곡괭이 +5' && r1.gem === 3, `루비 보석으로 불꽃의 길 전직, 불꽃 곡괭이 +5 (${JSON.stringify(r1)})`);
+    ok(await page.locator('#sheet .paths:not(.sub) button').count() === 4, '전직 창에서 길 넷(불꽃, 물결, 별, 숲)을 보석으로 고름');
+    await page.click('#sheet .paths:not(.sub) [data-o="fire"]');
+    ok(await page.locator('#sheet .paths.sub button').count() === 3 && await page.locator('#sheet .paths.sub button.on').count() === 2, '보조는 나머지 셋 중 둘 (많이 가진 보석으로 먼저 골라 둠)');
+    await page.click('#sheet .paths.sub [data-o="wave"]');
+    ok(await page.locator('#sheet [data-a="forgeGo"]').isDisabled(), '보조를 둘 다 고르지 않으면 망치질 안 됨');
+    await page.click('#sheet .paths.sub [data-o="wave"]');
+    const subOn = await page.evaluate(() => [...document.querySelectorAll('#sheet .paths.sub button.on')].map(b => b.dataset.o).sort().join());
+    await page.click('#sheet [data-a="forgeGo"]'); await hitQ(page);
+    const r1 = await page.evaluate(() => ({ path: S.path, subs: (S.subs || []).slice().sort().join(), plus: S.plus, lv: S.pathLv, name: pickName(), atk: power(), gem: have('rubyGem'), pow: pickEff('pow'), sa: have('sapphireGem'), di: have('diamondGem') }));
+    ok(r1.path === 'fire' && r1.subs === subOn && r1.subs === 'star,wave' && r1.pow === 4 && r1.sa === 3 && r1.di === 3 && r1.plus === 1 && r1.lv === 1 && r1.name === '불꽃 곡괭이 +5' && r1.gem === 3, `루비 보석으로 불꽃의 길 전직, 불꽃 곡괭이 +5 (${JSON.stringify(r1)})`);
     await smithy('pick'); await page.click('#sheet [data-a="forgeUp"][data-o="fire"]'); await page.click('#sheet [data-a="forgeGo"]'); await hitQ(page);
     const r2 = await page.evaluate(() => ({ plus: S.plus, lv: S.pathLv, name: pickName(), atk: power(), next: upCost() }));
-    ok(r2.plus === 2 && r2.lv === 2 && r2.name === '불꽃 곡괭이 +6' && r2.atk > r1.atk && r2.next.need.rubyGem >= 1, `강화하면 +6, 불꽃 길 효과(공격)도 커지고 다음 강화엔 주괴와 루비 보석 (${JSON.stringify(r2)})`);
+    ok(r2.plus === 2 && r2.lv === 2 && r2.name === '불꽃 곡괭이 +6' && r2.atk > r1.atk && r2.next.need.rubyGem >= 1 && r2.next.need.sapphireGem >= 1 && r2.next.need.diamondGem >= 1, `강화하면 +6, 불꽃 길 효과(공격)도 커지고 다음 강화엔 주괴와 루비 보석 (${JSON.stringify(r2)})`);
     // 전직 초기화: 금 곡괭이 +4로 돌아가고 전직부터 쓴 것을 모두 돌려받음 (길 바꾸기는 없음)
     const before = await page.evaluate(() => ({ ruby: have('rubyGem'), gold: S.gold }));
     await smithy('pick');
     ok(await page.locator('#sheet [data-a="pathReset"]').count() === 1 && await page.locator('#sheet [data-o="switch"]').count() === 0, '전직하면 곡괭이 칸에 강화와 전직 초기화 단추 (길 바꾸기는 없음)');
     await page.click('#sheet [data-a="pathReset"]');
-    const r3 = await page.evaluate(() => ({ path: S.path, plus: S.plus, name: pickName(), ruby: have('rubyGem'), gold: S.gold, iron: have('ironBar'), goldBar: have('goldBar') }));
-    ok(!r3.path && r3.plus === 0 && r3.name === '금 곡괭이' && r3.ruby === 6 && r3.gold > before.gold && r3.iron === 9 && r3.goldBar === 9, `전직 초기화하면 금 곡괭이로 돌아가고 루비 보석, 주괴, 돈을 모두 돌려받음 (${JSON.stringify(r3)})`);
+    const r3 = await page.evaluate(() => ({ path: S.path, plus: S.plus, name: pickName(), ruby: have('rubyGem'), sa: have('sapphireGem'), di: have('diamondGem'), gold: S.gold, iron: have('ironBar'), goldBar: have('goldBar') }));
+    ok(!r3.path && r3.plus === 0 && r3.name === '금 곡괭이' && r3.ruby === 6 && r3.sa === 4 && r3.di === 4 && r3.gold > before.gold && r3.iron === 9 && r3.goldBar === 9, `전직 초기화하면 금 곡괭이로 돌아가고 루비 보석, 주괴, 돈을 모두 돌려받음 (${JSON.stringify(r3)})`);
     await page.click('#sheet [data-a="forgeUp"]');
-    ok(await page.locator('#sheet .paths button').count() === 4, '초기화 뒤엔 다시 길 넷 중에서 전직');
+    ok(await page.locator('#sheet .paths:not(.sub) button').count() === 4, '초기화 뒤엔 다시 길 넷 중에서 전직');
     await page.click('#sheet [data-a="smithyBack"]');
   }
 
