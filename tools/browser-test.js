@@ -402,7 +402,7 @@ const shot = process.argv[2];
   await page.click('#sheet [data-a="stats"]');
   await page.waitForSelector('#sheet h2:has-text("능력치")');
   const stTxt = await page.textContent('#sheet');
-  ok(stTxt.includes('광석 2배 확률') && stTxt.includes('10%') && stTxt.includes('캐기 기력') && stTxt.includes('가방'), '능력치 창에 2배 확률, 캐기 기력, 가방 칸 등이 숫자로');
+  ok(stTxt.includes('광석 2배 확률') && stTxt.includes('10%') && stTxt.includes('타격 수') && stTxt.includes('가방'), '능력치 창에 2배 확률, 타격 수, 가방 칸 등이 숫자로');
   await page.click('#sheet [data-a="bag"]');
   await page.waitForSelector('#sheet [data-a="stats"]');
   await page.click('#sheet [data-a="close"]');
