@@ -117,6 +117,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @keyframes hotp{50%{background:rgba(255,220,130,.13)}}
 .room .hl{position:relative;display:inline-flex;align-items:center;gap:3px;margin-bottom:4px;padding:3px 9px 2px;border-radius:999px;background:rgba(43,26,18,.82);border:1.5px solid rgba(255,220,160,.45);color:#fff3dc;font-size:13px;line-height:1.2;white-space:nowrap;pointer-events:none}
 .room .hl small{font-size:11px;color:#f2c96a;display:inline-flex;align-items:center}.room .hl small .ore{width:14px;height:14px}.room .hl .ico{width:13px;height:13px;margin:0}
+.shards .ore.off{opacity:.25;filter:grayscale(1)}
 .room .hl .dot{position:absolute;right:-8px;top:-9px;min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:var(--accent);color:var(--ink);font-style:normal;font-size:11px;display:grid;place-items:center;box-shadow:0 0 0 2px rgba(43,26,18,.8)}
 .room .potslot{position:absolute;top:22%;width:12%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;padding:0;display:grid;place-items:center;background:rgba(255,248,230,.85);border:3px solid #2b1a12;box-shadow:0 3px 0 rgba(0,0,0,.3)}
 .room .potslot.ps0{left:44%}.room .potslot.ps1{left:56%}
@@ -593,6 +594,7 @@ const QUESTS = [
   { id: 'hunt', text: '성 밖 몬스터 토벌', need: 3, target: 'gate', reward: 150 },
   { id: 'stage3', text: '들판 토벌 3단계 깨기', need: 3, target: 'gate', reward: 200, prog: () => [0, 1, 2].filter(stageCleared).length },
   { id: 'mtn', text: '눈 덮인 산마을 가기', need: 1, target: 'gate', reward: 200 },
+  { id: 'fixmtn', text: '얼어붙은 광산 녹이기', need: 1, target: 'gate', reward: 300, prog: () => (townFixed('mtn') ? 1 : 0) },   // 기획 101번 3단계
   { id: 'cart', text: '손수레 만들기', need: 1, target: 'smithy', reward: 150, prog: () => (S.cart || S.donkey ? 1 : 0) },
   { id: 'night', text: '저녁 야시장 거래', target: 'market', reward: 100 },
   { id: 'museum', text: '박물관 고치기', target: 'museum' },
@@ -601,12 +603,15 @@ const QUESTS = [
   { id: 'pick3', text: '은 곡괭이 만들기', need: 3, target: 'smithy', reward: 300 },
   { id: 'deep15', text: '깊이 15 도달', need: 15, target: 'mine', reward: 800 },
   { id: 'volcano', text: '화산 기슭 마을 가기', need: 1, target: 'gate', reward: 500 },
+  { id: 'fixvolcano', text: '화산 용광로 다시 지피기', need: 1, target: 'gate', reward: 800, prog: () => (townFixed('volcano') ? 1 : 0) },
   { id: 'lore', text: '옛 광부 일지 셋 모으기', need: 3, target: 'mine', reward: 1000 },
   { id: 'pick4', text: '금 곡괭이 만들기', need: 4, target: 'smithy', reward: 1000 },
+  { id: 'path', text: '곡괭이 전직', need: 1, target: 'smithy', reward: 1500, prog: () => (S.path ? 1 : 0) },
   { id: 'port', text: '항구 마을 가기', need: 1, target: 'gate', reward: 800 },
+  { id: 'fixport', text: '물에 잠긴 광산 퍼내기', need: 1, target: 'gate', reward: 1500, prog: () => (townFixed('port') ? 1 : 0) },
   { id: 'rail', text: '광차 철길 놓기', need: 1, target: 'gate', reward: 1000 },
   { id: 'gemcave', text: '보석 동굴 탐사', need: 1, target: 'gate', reward: 500, prog: () => (S.gemCave ? 1 : 0) },   // 기획 97번
-  { id: 'path', text: '곡괭이 전직', need: 1, target: 'smithy', reward: 1500, prog: () => (S.path ? 1 : 0) },
+  { id: 'shards', text: '심장 조각 모으기', need: 4, target: 'gate', reward: 2000, prog: () => shardN() },
   { id: 'king', text: '왕 멧돼지 토벌', need: 1, target: 'gate', reward: 1500, prog: () => (stageCleared(4) ? 1 : 0) },
   { id: 'deep20', text: '깊이 20 도달', need: 20, target: 'mine', reward: 2000 },
   { id: 'deep30', text: '깊이 30 도달', need: 30, target: 'mine', reward: 5000 },
@@ -2375,7 +2380,7 @@ function camStep(dt) {
    칸 종류: r 바위, h 단단한 바위, f 바닥, d 내려가는 구멍, u 올라가는 줄(깊이 1의 입구는 마을로 나가는 사다리), c 야영지 */
 function rnd(n) { return Math.floor(Math.random() * n); }
 function pickFrom(list, r = Math.random()) { let acc = 0; for (const [o, w] of list) { acc += w; if (r < acc) return o; } return list[list.length - 1][0]; }
-const FLOORISH = t => t === 'f' || t === 'u' || t === 'd' || t === 'c' || t === 'T' || t === 'J' || t === 'Q';
+const FLOORISH = t => t === 'f' || t === 'u' || t === 'd' || t === 'c' || t === 'T' || t === 'J' || t === 'Q' || t === 'Y';
 const ROCKISH = t => t === 'r' || t === 'h' || t === 'w';
 const D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 const ZONES = [
@@ -2411,7 +2416,7 @@ function roomAt(L, x, y, s) {
 function caveBase(x, y, s, L = 0) {
   const r = Math.hypot(x, y), lim = 11 + vnoise(Math.atan2(y, x) * 2 + 9, 0, s + 3) * 5;
   if (r > lim) return 'w';
-  if (r < 2.5) return x === 0 && y === 0 && L === 0 ? 'u' : 'f';
+  if (r < 2.5) { if (x === 2 && y === 0 && S.deep && S.deep.town && L === 1 - (S.deep.caveN || 1) && !(S.shards || {})[S.deep.town]) return 'Y'; return x === 0 && y === 0 && L === 0 ? 'u' : 'f'; }
   if (L > 1 - ((S.deep && S.deep.caveN) || 1)) { const a = H32(s + 5) * Math.PI * 2, hx = Math.round(Math.cos(a) * 8), hy = Math.round(Math.sin(a) * 8), m = Math.max(Math.abs(x - hx), Math.abs(y - hy)); if (m === 0) return 'd'; if (m === 1) return 'f'; }
   for (const [cx, cy] of [[7, -5], [-6, 7]]) { const m = Math.max(Math.abs(x - cx), Math.abs(y - cy)); if (m === 0) return 'T'; if (m === 1) return 'f'; if (m === 2) return 'r'; }
   const v = vnoise(x / 4.5, y / 4.5, s) * .7 + vnoise(x / 2, y / 2, s + 7) * .3, tun = Math.abs(vnoise(x / 7, y / 7, s + 13) - .5);
@@ -2543,7 +2548,7 @@ const LORE = {
   8: { n: 2, acc: 'magnet', gold: 600, text: '벽 틈으로 처음 보는 빛이 새어 나왔어요. 금보다 밝고 달빛보다 차가웠어요. 다들 더 파자고 했어요. 그날 밤 굴 전체가 숨을 쉬듯 흔들렸어요.' },
   12: { n: 3, acc: 'charm', gold: 1200, text: '우리가 깨운 건 광맥이 아니었어요. 그 빛은 아래에서 우리를 부르고 있었어요. 마을을 떠나기로 했어요. 누군가 이걸 읽는다면 더 깊이 내려가 그 빛의 정체를 확인해 줘요.' },
   18: { n: 4, acc: 'lens', gold: 2000, text: '마지막으로 혼자 내려왔어요. 빛은 산의 심장이었어요. 우리가 수정과 달빛 돌을 캐낼 때마다 심장이 아프게 떨었어요. 흔들림은 화가 난 게 아니라 아파서였어요.' },
-  24: { n: 5, acc: 'clover', gold: 3000, text: '심장은 깊이 서른에 있어요. 가져간 것을 돌려주면 다시 잠들 거예요. 월광 주괴와 곱게 다듬은 루비, 수정을 바쳐 줘요. 그러면 마을도 다시 숨을 쉴 거예요.' },
+  24: { n: 5, acc: 'clover', gold: 3000, text: '심장은 깊이 서른에 있어요. 흔들림에 갈라진 조각 넷이 보석 동굴 맨 아래마다 숨었어요. 조각을 모아 돌려주면 다시 잠들 거예요. 그러면 마을도 다시 숨을 쉴 거예요.' },
 };
 const LORE_N = Object.keys(LORE).length;
 function placeLore(L, x, y) {
@@ -2555,7 +2560,7 @@ function placeLore(L, x, y) {
   D.lore[L] = [cx, cy, 0];
 }
 // 산의 심장 (기획 79번): 깊이 30에 처음 가면 가까이에 넓은 방과 가운데 빛나는 심장. 가져간 것(월광 주괴, 루비 보석, 수정 보석)을 바치면 잠들고 엔딩
-const HEART_L = 30, HEART_NEED = { moonBar: 3, rubyGem: 2, crystalGem: 3 };
+const HEART_L = 30;
 function placeHeart(L, x, y) {
   const D = S.deep; if (D.town || L !== HEART_L || D.heart) return;
   const a = H32(D.seed + 977) * Math.PI * 2, cx = Math.round(x + Math.cos(a) * 12), cy = Math.round(y + Math.sin(a) * 12);
@@ -2565,13 +2570,13 @@ function placeHeart(L, x, y) {
 function showHeart() {
   if (!S.heartSeen) { S.heartSeen = 1; questEvent(); }
   if (S.heartCalm) { openSheet(`${ico('ic_star')}산의 심장`, '<p class="dim">고요히 잠듦</p>', `<button class="btn" data-a="endingAgain">${ico('ic_note')}이야기 다시 보기</button>`); save(); return; }
-  const ok = hasAll(HEART_NEED);
-  openSheet(`${ico('ic_star')}산의 심장`, `<p>커다란 수정 심장이 아프게 떨고 있음</p><div class="costline">${needHtml(HEART_NEED, 0)}</div>`, `<button class="btn primary" data-a="calmHeart"${ok ? '' : ' disabled'}>바치기</button>`);
+  const ok = shardN() >= 4;
+  openSheet(`${ico('ic_star')}산의 심장`, `<p>커다란 수정 심장이 아프게 떨고 있음</p><p class="shards">${SHARD_AT.map(k => `<span class="ore ${TOWN_GEM[k]}${(S.shards || {})[k] ? '' : ' off'}"></span>`).join('')} 심장 조각 ${shardN()}/4</p>`, `<button class="btn primary" data-a="calmHeart"${ok ? '' : ' disabled'}>바치기</button>`);
   save(); renderHud();
 }
 function calmHeart() {
-  if (S.heartCalm || !hasAll(HEART_NEED)) return;
-  Object.entries(HEART_NEED).forEach(([k, n]) => take(k, n)); S.heartCalm = S.day; SFX.fanfare(); questEvent('calm'); save(); renderHud(); showEnding(0);
+  if (S.heartCalm || shardN() < 4) return;
+  S.heartCalm = S.day; SFX.fanfare(); questEvent('calm'); save(); renderHud(); showEnding(0);
 }
 // 산의 심장 (기획 101번): 엔딩이 아니라 큰 사건. 심장이 잠들고 마을 사람들이 한마디씩, 광장 축제 등불, 그 뒤로도 계속 이어짐
 const ENDING = [
@@ -2783,6 +2788,7 @@ function mineArrive() {
     if (t === 'c') { showCamp(); return; }
     if (t === 'T') { openChest(x, y); return; }
     if (t === 'J') { readLore(x, y); return; }
+    if (t === 'Y') { takeShard(x, y); return; }
     if (t === 'Q') { showHeart(); return; }
   }
   hero.goal = null; save();
@@ -3031,6 +3037,12 @@ function drawMine(c, dt) {
           inkPoly(c, [[-10, -62], [0, -70], [12, -60], [2, -34]].map(pts), col[0], Math.max(1, u * 1.2));
           inkPoly(c, [[-22, 0], [-26, -30], [2, -34], [-4, 0]].map(pts), col[2], Math.max(1, u * 1.2));
           [[-14, -40], [10, -48], [4, -18]].forEach(([a2, b2], k) => { const tw = .5 + .5 * Math.sin(tnow * 4 + k); c.fillStyle = `rgba(255,255,255,${.8 * tw})`; c.beginPath(); c.arc(...pts([a2, b2]), u * 2.2, 0, 7); c.fill(); });
+        } else if (t === 'Y') {   // 심장 조각 (분홍빛으로 뛰는 수정 조각)
+          const q0 = iso(x + .5, y + .5, 0), u = TW / 80, b = .6 + .4 * Math.pow(Math.abs(Math.sin(tnow * 2.6)), 4);
+          const gl = c.createRadialGradient(q0[0], q0[1] - u * 18, 1, q0[0], q0[1] - u * 18, u * 60); gl.addColorStop(0, `rgba(255,140,190,${.55 * b})`); gl.addColorStop(1, 'rgba(255,140,190,0)'); Cc(c, q0[0], q0[1] - u * 18, u * 60, gl);
+          E(c, q0[0] + u * 2, q0[1] + u * 3, u * 16, u * 6, 'rgba(0,0,0,.3)');
+          inkPoly(c, [[q0[0], q0[1] - u * 40], [q0[0] + u * 12, q0[1] - u * 22], [q0[0] + u * 4, q0[1]], [q0[0] - u * 8, q0[1] - u * 4], [q0[0] - u * 12, q0[1] - u * 24]], '#ff8fb8', Math.max(1.4, u * 1.8));
+          inkPoly(c, [[q0[0], q0[1] - u * 40], [q0[0] + u * 12, q0[1] - u * 22], [q0[0] + u * 2, q0[1] - u * 20]], '#ffd0e2', Math.max(1, u * 1.2));
         } else if (t === 'J') {   // 옛 광부 일지 (낡은 받침대 위 책과 등불)
           const q0 = iso(x + .5, y + .5, 0), u = TW / 80, fl = .7 + .3 * Math.sin(tnow * 7 + y);
           const gl = c.createRadialGradient(q0[0], q0[1] - u * 20, 1, q0[0], q0[1] - u * 20, u * 60); gl.addColorStop(0, `rgba(255,200,120,${.4 * fl})`); gl.addColorStop(1, 'rgba(255,200,120,0)'); Cc(c, q0[0], q0[1] - u * 20, u * 60, gl);
@@ -3144,7 +3156,7 @@ function drawMiniMap(c) {
     if (!seenGet(x, y)) continue; const t = mT(x, y);
     const dx = x - hx - fx2, dy = y - hy - fy2, px = mx + mw / 2 + (dx - dy) * sc * .75, py = my + mh / 2 + (dx + dy) * sc * .375;
     if (px < mx - sc || px > mx + mw + sc || py < my - sc || py > my + mh + sc) continue;
-    c.fillStyle = t === 'd' ? '#9fd3ff' : t === 'u' ? '#ffd27a' : t === 'c' ? '#ff8a7a' : t === 'T' || t === 'J' ? '#f2c230' : t === 'Q' ? '#ff7aa8' : FLOORISH(t) ? '#a8906e' : '#4a3a2c';
+    c.fillStyle = t === 'd' ? '#9fd3ff' : t === 'u' ? '#ffd27a' : t === 'c' ? '#ff8a7a' : t === 'T' || t === 'J' ? '#f2c230' : t === 'Q' || t === 'Y' ? '#ff7aa8' : FLOORISH(t) ? '#a8906e' : '#4a3a2c';
     c.beginPath(); c.moveTo(px, py - sc * .375); c.lineTo(px + sc * .75, py); c.lineTo(px, py + sc * .375); c.lineTo(px - sc * .75, py); c.closePath(); c.fill();
   }
   c.fillStyle = '#fff'; c.fillRect(mx + mw / 2 - 1.5 * z, my + mh / 2 - 1.5 * z, 3 * z, 3 * z);
@@ -4065,6 +4077,36 @@ const TOWN_OBJ = [
   { id: 'tcave', n: '보석 동굴', gx: 16, gy: 12, w: 2, d: 2 },   // 마을 가장자리 보석 동굴
 ];
 const townObj = id => TOWN_OBJ.find(o => o.id === id);
+// 마을 사건 (기획 101번 3단계): 마을마다 고쳐야 쓸 수 있는 시설 하나. 고치면 그 마을 사람이 다음 마을과 산의 심장 실마리를 줌
+const TOWN_FIX = {
+  mtn: { obj: 'tmine', ruin: '얼어붙은 광산', need: { coal: 10 }, gold: 300, who: '산마을 반장', ask: '광산 입구가 꽁꽁 얼어붙었어요. 석탄을 때서 녹여야 해요.',
+    line: '얼음이 녹으니 다시 캘 수 있겠네요. 무너진 마을에서 왔다고요? 산이 처음 흔들린 날, 화산 마을 대장장이가 산의 심장 이야기를 했어요. 은 곡괭이면 잿빛 고개 바위도 깰 수 있을 거예요.' },
+  volcano: { obj: 'tsmithy', ruin: '꺼진 용광로', need: { coal: 20, ironBar: 5 }, gold: 1500, who: '화산 대장장이', ask: '흔들림에 큰 용광로 불이 꺼졌어요. 다시 지필 석탄과 쇠가 있어야 해요.',
+    line: '불이 다시 붙었네요. 이 불로는 곡괭이에 길을 새길 수 있어요. 금 곡괭이를 끝까지 벼려 오면 전직을 가르쳐 줄게요. 산의 심장은 네 조각으로 갈라져 보석 동굴 맨 아래마다 숨었대요.' },
+  port: { obj: 'tmine', ruin: '물에 잠긴 광산', need: { goldBar: 3, wood: 20 }, gold: 2500, who: '항구 광부', ask: '바닷물이 광산에 들어찼어요. 물을 퍼낼 펌프를 만들어야 해요.',
+    line: '물이 빠지니 바다 밑 광맥이 보이네요. 깊은 곳에서 본 빛도 심장 조각이었나 봐요. 조각을 다 모으면 고향 광산 깊이 서른으로 가 봐요. 물결의 길도 이 바다에서 배울 수 있어요.' },
+};
+const townFixed = k => !!(S.townFix || {})[k];
+const fixLocked = o => { const F = TOWN_FIX[S.loc]; return !!F && F.obj === o.id && !townFixed(S.loc); };
+function showTownFix() {
+  const F = TOWN_FIX[S.loc]; if (!F) return;
+  const ok = hasAll(F.need) && S.gold >= F.gold;
+  openSheet(F.ruin, `<p class="dim">${F.who}</p><p>${F.ask}</p><div class="costline">${needHtml(F.need, F.gold)}</div>`, `<button class="btn primary" data-a="tfix"${ok ? '' : ' disabled'}>고치기</button>`);
+}
+function townFix() {
+  const k = S.loc, F = TOWN_FIX[k]; if (!F || townFixed(k) || !hasAll(F.need) || S.gold < F.gold) return;
+  Object.entries(F.need).forEach(([o, n]) => take(o, n)); S.gold -= F.gold;
+  S.townFix = S.townFix || {}; S.townFix[k] = S.day; SFX.fanfare(); questEvent();
+  openSheet(F.who, `<p>${F.line}</p>`); save(); renderHud(); renderDock();
+}
+// 심장 조각: 보석 동굴 넷의 맨 아래층 (기획 101번 3단계)
+const SHARD_AT = ['forest', 'mtn', 'volcano', 'port'];
+const shardN = () => SHARD_AT.filter(k => (S.shards || {})[k]).length;
+function takeShard(x, y) {
+  const k = S.deep.town; if (!k || (S.shards || {})[k]) return;
+  S.shards = S.shards || {}; S.shards[k] = S.day; S.deep.dug[dKey(S.deep.L, x, y)] = 'f';
+  SFX.fanfare(); questEvent(); toast(`${ico('ic_star')}심장 조각 ${shardN()}/4`); save(); renderHud();
+}
 const townDoor = o => [o.gx + 1, o.gy + o.d];
 const TOWNS = {
   mtn: {
@@ -4237,6 +4279,7 @@ function enterTownCave(id = S.loc) {
 let twTab = 'sell';
 function showTownObj(o) {
   const T = townHere();
+  if (fixLocked(o)) { showTownFix(); return; }
   if (o.id === 'tsmithy') { showSmithy('home'); return; }
   if (o.id === 'tcave') { enterTownCave(); return; }
   if (o.id === 'inn') {
@@ -4360,8 +4403,8 @@ function drawTown(c, dt) {
   }
   list.push([4 + 4 + 3, () => townHouse(c, TOWN_OBJ[0], T, '여관')]);
   list.push([12 + 4 + 2.5, () => { const o = TOWN_OBJ[1]; prism(c, o.gx + .2, o.gy + .2, o.w - .4, o.d - .4, 0, .7, '#b08655', '#8a6a44', '#6d5030'); prism(c, o.gx + .05, o.gy + .05, o.w - .1, o.d - .1, 1.5, .18, T.roof[0], '#d4473a', '#b03a30'); [[.15, .15], [o.w - .3, .15], [.15, o.d - .3], [o.w - .3, o.d - .3]].forEach(([a, b]) => prism(c, o.gx + a, o.gy + b, .12, .12, 0, 1.5, '#8a6a44', '#7a5a34', '#5a4024')); const p = iso(o.gx + o.w / 2, o.gy + o.d / 2, 2.6); label(c, '시장', p[0], p[1], Math.max(11, TW * .16), '#f6ecdd', 'rgba(20,14,9,.75)'); }]);
-  list.push([8 + 11 + 3, () => { const o = TOWN_OBJ[2]; prism(c, o.gx + .1, o.gy + .1, o.w - .2, o.d - .2, 0, 1.4, T.wall[0], T.wall[1], T.wall[2]); prism(c, o.gx + .1, o.gy + .1, o.w - .2, o.d - .2, 1.4, .25, T.roof[0], T.roof[1], T.roof[2]); const q = iso(o.gx + 1.5, o.gy + o.d - .05, 0), u = TW / 100; c.beginPath(); c.moveTo(q[0] - u * 26, q[1]); c.lineTo(q[0] - u * 26, q[1] - u * 40); c.quadraticCurveTo(q[0], q[1] - u * 64, q[0] + u * 26, q[1] - u * 40); c.lineTo(q[0] + u * 26, q[1]); c.closePath(); c.fillStyle = '#140d08'; c.fill(); c.lineWidth = Math.max(1.4, TW * .02); c.strokeStyle = OUT; c.stroke(); L(c, q[0] - u * 32, q[1] - u * 46, q[0] + u * 32, q[1] - u * 46, '#8a5a32', u * 6); const p = iso(o.gx + o.w / 2, o.gy + o.d / 2, 2.6); label(c, `${T.mine} 광산`, p[0], p[1], Math.max(11, TW * .16), '#f6ecdd', 'rgba(20,14,9,.75)'); }]);
-  { const o = townObj('tsmithy'); list.push([o.gx + o.gy + o.w + o.d - 1, () => { townHouse(c, o, T, '대장간'); const q = iso(o.gx + .7, o.gy + .5, 2.4); for (let k = 0; k < 3; k++) { const ph = (tnow * .6 + k / 3) % 1; Cc(c, q[0] + Math.sin(ph * 6 + k) * TW * .04, q[1] - ph * TW * .5, TW * (.04 + ph * .05), `rgba(90,80,72,${.45 * (1 - ph)})`); } }]); }
+  list.push([8 + 11 + 3, () => { const o = TOWN_OBJ[2]; prism(c, o.gx + .1, o.gy + .1, o.w - .2, o.d - .2, 0, 1.4, T.wall[0], T.wall[1], T.wall[2]); prism(c, o.gx + .1, o.gy + .1, o.w - .2, o.d - .2, 1.4, .25, T.roof[0], T.roof[1], T.roof[2]); const q = iso(o.gx + 1.5, o.gy + o.d - .05, 0), u = TW / 100; c.beginPath(); c.moveTo(q[0] - u * 26, q[1]); c.lineTo(q[0] - u * 26, q[1] - u * 40); c.quadraticCurveTo(q[0], q[1] - u * 64, q[0] + u * 26, q[1] - u * 40); c.lineTo(q[0] + u * 26, q[1]); c.closePath(); c.fillStyle = '#140d08'; c.fill(); c.lineWidth = Math.max(1.4, TW * .02); c.strokeStyle = OUT; c.stroke(); L(c, q[0] - u * 32, q[1] - u * 46, q[0] + u * 32, q[1] - u * 46, '#8a5a32', u * 6); const p = iso(o.gx + o.w / 2, o.gy + o.d / 2, 2.6); label(c, fixLocked(TOWN_OBJ[2]) ? TOWN_FIX[S.loc].ruin : `${T.mine} 광산`, p[0], p[1], Math.max(11, TW * .16), '#f6ecdd', 'rgba(20,14,9,.75)'); }]);
+  { const o = townObj('tsmithy'); list.push([o.gx + o.gy + o.w + o.d - 1, () => { const cold = fixLocked(o); townHouse(c, o, T, cold ? TOWN_FIX[S.loc].ruin : '대장간'); const q = iso(o.gx + .7, o.gy + .5, 2.4); for (let k = 0; k < (cold ? 0 : 3); k++) { const ph = (tnow * .6 + k / 3) % 1; Cc(c, q[0] + Math.sin(ph * 6 + k) * TW * .04, q[1] - ph * TW * .5, TW * (.04 + ph * .05), `rgba(90,80,72,${.45 * (1 - ph)})`); } }]); }
   { const o = townObj('tcave'); list.push([o.gx + o.gy + o.w + o.d - 1, () => { caveMouth(c, o.gx + .5, o.gy + .5); const g = TOWN_GEM[S.loc], q = iso(o.gx + 1, o.gy + 1, 0); emo(c, 'ic_o_' + g, q[0], q[1] - TW * .3, TW * .22); label(c, '보석 동굴', q[0], q[1] + TH * .5, Math.max(11, TW * .16), '#f6ecdd', 'rgba(20,14,9,.75)'); }]); }
   list.push([hero.x + hero.y + 1.02, () => { const p = iso(hero.x + .5, hero.y + .5, 0); person(c, p[0], p[1], TW / 44, '#3d6fa8', true, 0, false); }]);
   list.sort((a, b) => a[0] - b[0]).forEach(([, f]) => f());
@@ -5436,7 +5479,7 @@ function showSmithy(tab = smithyTab) {
     const next = PICKS[S.pick + 1];
     const edgeBtn = `<button class="btn primary" data-a="edge" ${hasAll(edgeCost().need) && S.gold >= edgeCost().gold ? '' : 'disabled'}>날 세우기</button>`;
     const btns = next ? (edgeOn() && !edgeFull() ? edgeBtn : `<button class="btn primary" data-a="forge">${ico('ic_hearth')}${next.name}</button>`)
-      : !S.path ? (edgeFull() ? `<button class="btn primary" data-a="forgeUp">${ico('ic_hearth')}전직</button>` : edgeBtn)
+      : !S.path ? (!edgeFull() ? edgeBtn : townFixed('volcano') ? `<button class="btn primary" data-a="forgeUp">${ico('ic_hearth')}전직</button>` : `<button class="btn primary" disabled>${ico('ic_lock')}전직 <small>화산</small></button>`)
       : (S.edge || 0) < EDGE_N ? `<button class="btn primary" data-a="edge" ${hasAll(edgeCost().need) && S.gold >= edgeCost().gold ? '' : 'disabled'}>날 세우기</button><button class="btn" data-a="pathReset">전직 초기화</button>`
       : `<button class="btn primary" data-a="forgeUp" data-o="${S.path}">${ico('ic_hearth')}+${pickLv() + 1}</button><button class="btn" data-a="pathReset">전직 초기화</button>`;
     const edge = edgeOn() ? `<div class="sharpbox"><div class="pips">${[...Array(EDGE_N)].map((_, i) => `<i class="${i < (S.edge || 0) ? 'on' : ''}"></i>`).join('')}</div>${(S.edge || 0) < EDGE_N ? `<div class="effs"><span>곡괭이 파워 +${EDGE_POW}</span></div><div class="costline">${needHtml(edgeCost().need, edgeCost().gold)}</div>` : `<p class="dim">${S.path ? `+${pickLv() + 1} 강화` : next ? next.name : '전직'}</p>`}</div>` : '';
@@ -5528,7 +5571,7 @@ const forgeGold = () => (forgeSel.mode === 'up' ? (forgeIsPath(forgeSel) ? PATH_
 const GEM_AT = { fire: '화산', wave: '항구', star: '산마을', leaf: '신비한 숲' };
 const pathOpen = k => k !== 'wave' || !!(S.visited || {}).port;
 function showForge(mode, arg) {
-  if ((mode === 'next' && (!PICKS[S.pick + 1] || (edgeOn() && !edgeFull()))) || (mode === 'up' && (S.pick < 4 || !edgeFull()))) return;
+  if ((mode === 'next' && (!PICKS[S.pick + 1] || (edgeOn() && !edgeFull()))) || (mode === 'up' && (S.pick < 4 || !edgeFull() || (!S.path && !townFixed('volcano'))))) return;
   if (!forgeSel || forgeSel.mode !== mode || arg !== undefined) {
     const byHave = Object.keys(PATHS).filter(pathOpen).sort((a, b) => have(PATHS[b].gem) - have(PATHS[a].gem)), path = mode !== 'up' ? null : S.path || arg || byHave[0];
     forgeSel = { mode, path, subs: path ? byHave.filter(k => k !== path).slice(0, 2) : [] };   // 보조는 많이 가진 보석 둘로 먼저 골라 둠
@@ -5867,7 +5910,7 @@ document.addEventListener('input', e => { if (e.target.dataset && e.target.datas
 document.addEventListener('change', e => { if (e.target.dataset && (e.target.dataset.vol === 'sfx' || e.target.dataset.vol === 'master')) SFX.coin(); });
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; act(b); });
 /* 확정 (기획 66번): 돈이나 물건이 빠지는 단추는 한 번 더 묻고 확정. 확정 창엔 무엇인지와 값만 */
-const CONFIRM = new Set(['sleep', 'campSleep', 'kcookSel', 'kcook', 'board', 'donate', 'travel', 'walk', 'restore', 'home', 'buy', 'mbuy', 'nbuy', 'nsell', 'pathReset', 'edge', 'smelt', 'donate', 'craft', 'combine', 'cut', 'donkey', 'fix', 'rail', 'kreq', 'inn', 'sellAll', 'forgeGo', 'calmHeart']);
+const CONFIRM = new Set(['tfix', 'sleep', 'campSleep', 'kcookSel', 'kcook', 'board', 'donate', 'travel', 'walk', 'restore', 'home', 'buy', 'mbuy', 'nbuy', 'nsell', 'pathReset', 'edge', 'smelt', 'donate', 'craft', 'combine', 'cut', 'donkey', 'fix', 'rail', 'kreq', 'inn', 'sellAll', 'forgeGo', 'calmHeart']);
 let autoOk = false, cfPend = null;   // autoOk: 시험용 (확정을 건너뜀)
 function askConfirm(b) {
   cfPend = { html: sheet.innerHTML, closable: sheetClosable, a: b.dataset.a, o: b.dataset.o, n: b.dataset.n };
@@ -5910,6 +5953,7 @@ function act(b) {
   else if (a === 'forgeUp') showForge('up', b.dataset.o || null);
   else if (a === 'pathReset') pathReset();
   else if (a === 'edge') edgeUp();
+  else if (a === 'tfix') townFix();
   else if (a === 'fsel') forgeSelect(b.dataset.k, b.dataset.o);
   else if (a === 'calmHeart') calmHeart();
   else if (a === 'ending') showEnding(n);
