@@ -932,6 +932,8 @@ const shot = process.argv[2];
   // 파워가 높으면 덜 침 (12/1): 깊을수록 단단하고, 파워가 오르면 한 번에
   const pw = await page.evaluate(() => { const L0 = S.deep.L, p0 = S.pick; S.deep.L = 30; const a = digCost('r'); S.pick = 4; const b = digCost('r'); S.edgePow = 300; const c = digCost('r'); S.edgePow = 100; const atk = power(); S.edgePow = 0; const atk0 = power(); S.deep.L = 1; S.pick = 0; const base = digCost('r'); S.pick = p0; S.deep.L = L0; return { a, b, c, up: atk - atk0, base }; });
   ok(pw.a > pw.b && pw.b > pw.c && pw.c === 1 && pw.up === 5 && pw.base === 3, `깊은 바위는 여러 번, 파워가 오를수록 덜 치고, 토벌 공격도 파워 20마다 +1 (${JSON.stringify(pw)})`);
+  const tentNo = await page.evaluate(() => { const x = Math.round(hero.x), y = Math.round(hero.y), k = dKey(S.deep.L, x, y), t0 = S.deep.dug[k]; S.deep.dug[k] = 'u'; pitchTent(); const r = { msg: document.getElementById('toast').textContent, n: S.items.tent }; if (t0 === undefined) delete S.deep.dug[k]; else S.deep.dug[k] = t0; return r; });
+  ok(tentNo.msg.includes('설치 불가') && tentNo.n === 1, `바닥이 아닌 곳에선 천막 「설치 불가」 (${JSON.stringify(tentNo)})`);
   await page.evaluate(() => { S.carry.copper = 3; showBag(); });
   await page.click('#sheet [data-a="use"][data-o="tent"]');
   s = await st();

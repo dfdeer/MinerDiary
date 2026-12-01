@@ -2901,7 +2901,7 @@ function burst(x, y, c1, c2, n) { for (let k = 0; k < n; k++) { const a = Math.r
 function pitchTent() {
   if (scene !== 'mine' || !(S.items.tent > 0)) return;
   const x = Math.round(hero.x), y = Math.round(hero.y), D = S.deep;
-  if (mT(x, y) !== 'f') { toast('천막 못 침'); return; }
+  if (mT(x, y) !== 'f') { toast(`${ico('ic_tent')}설치 불가`); return; }
   S.items.tent--; D.dug[dKey(D.L, x, y)] = 'c'; D.camps.push([D.L, x, y]); D.lastCamp = [D.L, x, y];
   SFX.stairs(); hideSheet(); toast(`${ico('ic_tent')}야영지`); save(); renderDock();
 }
@@ -5641,7 +5641,7 @@ function showPlot(x, y) {
   }
   const C = CROPS[p2.crop], ready = p2.days >= C.days, ph = phaseIndex();
   if (ready) { openSheet(`<span class="ore ${p2.crop}"></span>${ORES[p2.crop].name}`, '', `<button class="btn primary" data-a="harvest" data-n="${x * 1000 + y}">거두기</button>`); return; }
-  openSheet(`<span class="ore ${p2.crop}"></span>${ORES[p2.crop].name} <small>${p2.days}/${C.days}일</small>`, p2.watered ? `<p>${ico('ic_water')}오늘 물 줌</p>` : ph >= 2 ? '<p class="warn">저녁엔 물 못 줌</p>' : '', p2.watered || ph >= 2 ? '' : `<button class="btn primary" data-a="water" data-n="${x * 1000 + y}">${ico('ic_water')}물 주기</button>`);
+  openSheet(`<span class="ore ${p2.crop}"></span>${ORES[p2.crop].name} <small>${p2.days}/${C.days}일</small>`, p2.watered ? `<p>${ico('ic_water')}오늘 물 줌</p>` : ph >= 2 ? '<p class="warn">저녁엔 물 주기 불가</p>' : '', p2.watered || ph >= 2 ? '' : `<button class="btn primary" data-a="water" data-n="${x * 1000 + y}">${ico('ic_water')}물 주기</button>`);
 }
 const plotXY = n => [Math.floor(n / 1000), n % 1000];
 function plant(id, n) {
