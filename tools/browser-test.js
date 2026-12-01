@@ -997,11 +997,16 @@ const shot = process.argv[2];
     await smithy('pick'); await page.click('#sheet [data-a="forgeUp"][data-o="fire"]'); await page.click('#sheet [data-a="forgeGo"]'); await hitQ(page);
     const r2 = await page.evaluate(() => ({ plus: S.plus, lv: S.pathLv, name: pickName(), atk: power(), next: upCost() }));
     ok(r2.plus === 2 && r2.lv === 2 && r2.name === '불꽃 곡괭이 +6' && r2.atk > r1.atk && r2.next.need.rubyGem >= 1, `강화하면 +6, 불꽃 길 효과(공격)도 커지고 다음 강화엔 주괴와 루비 보석 (${JSON.stringify(r2)})`);
-    await smithy('pick'); await page.click('#sheet [data-a="forgeUp"][data-o="switch"]');
-    ok(await page.locator('#sheet .paths button').count() === 3 && (await page.textContent('#sheet')).includes('길 효과는 처음부터'), '길 바꾸기는 다른 길 셋 중에서 고르고 길 효과는 처음부터라고 알림');
-    await page.click('#sheet .paths [data-o="wave"]'); await page.click('#sheet [data-a="forgeGo"]'); await hitQ(page);
-    const r3 = await page.evaluate(() => ({ path: S.path, plus: S.plus, lv: S.pathLv, name: pickName(), steps: stepsPerEnergy() }));
-    ok(r3.path === 'wave' && r3.plus === 2 && r3.lv === 1 && r3.name === '물결 곡괭이 +6' && r3.steps === 16, `물결로 바꾸면 단계(+6)는 그대로, 길 효과는 1부터 (땅속 걸음 기력 절반) (${JSON.stringify(r3)})`);
+    // 전직 초기화: 금 곡괭이 +4로 돌아가고 전직부터 쓴 것을 모두 돌려받음 (길 바꾸기는 없음)
+    const before = await page.evaluate(() => ({ ruby: have('rubyGem'), gold: S.gold }));
+    await smithy('pick');
+    ok(await page.locator('#sheet [data-a="pathReset"]').count() === 1 && await page.locator('#sheet [data-o="switch"]').count() === 0, '전직하면 곡괭이 칸에 강화와 전직 초기화 단추 (길 바꾸기는 없음)');
+    await page.click('#sheet [data-a="pathReset"]');
+    const r3 = await page.evaluate(() => ({ path: S.path, plus: S.plus, name: pickName(), ruby: have('rubyGem'), gold: S.gold, iron: have('ironBar'), goldBar: have('goldBar') }));
+    ok(!r3.path && r3.plus === 0 && r3.name === '금 곡괭이' && r3.ruby === 6 && r3.gold > before.gold && r3.iron === 9 && r3.goldBar === 9, `전직 초기화하면 금 곡괭이로 돌아가고 루비 보석, 주괴, 돈을 모두 돌려받음 (${JSON.stringify(r3)})`);
+    await page.click('#sheet [data-a="forgeUp"]');
+    ok(await page.locator('#sheet .paths button').count() === 4, '초기화 뒤엔 다시 길 넷 중에서 전직');
+    await page.click('#sheet [data-a="smithyBack"]');
   }
 
   // 14. 화면 밖으로 끌어도 계속 움직이고, 말풍선으로 돌아옴

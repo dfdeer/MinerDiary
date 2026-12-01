@@ -5376,11 +5376,11 @@ function showSmithy(tab = smithyTab) {
     openSheet(ico('ic_hearth') + '용광로', `<div class="rows">${smelt}</div>`, back); return;
   }
   if (tab === 'pick') {
-    // 1~4강은 다음 곡괭이, 그 뒤는 전직(5강)과 강화. 길이 있으면 길 바꾸기도 (기획 97번)
+    // 1~4강은 다음 곡괭이, 그 뒤는 전직(5강)과 강화. 전직했으면 전직 초기화도 (기획 97번)
     const next = PICKS[S.pick + 1];
     const btns = next ? `<button class="btn primary" data-a="forge">${ico('ic_hearth')}${next.name}</button>`
       : !S.path ? `<button class="btn primary" data-a="forgeUp">${ico('ic_hearth')}전직</button>`
-      : `<button class="btn primary" data-a="forgeUp" data-o="${S.path}">${ico('ic_hearth')}+${pickLv() + 1}</button><button class="btn" data-a="forgeUp" data-o="switch">길 바꾸기</button>`;
+      : `<button class="btn primary" data-a="forgeUp" data-o="${S.path}">${ico('ic_hearth')}+${pickLv() + 1}</button><button class="btn" data-a="pathReset">전직 초기화</button>`;
     openSheet(ico('ic_pick') + '곡괭이', `${pickCardHtml()}<div class="pkbtns">${btns}</div>`, back); return;
   }
   if (tab === 'acc' || tab === 'tool') {
@@ -5460,32 +5460,39 @@ function statBars(cur, nw) {
   const row = (name, a, b, max, fmt) => `<span>${name}</span><span class="bar"><i class="nw" style="width:${Math.min(100, b / max * 100)}%"></i><i class="cur" style="width:${Math.min(100, Math.min(a, b) / max * 100)}%"></i></span><b class="${b > a ? 'up' : b < a ? 'down' : ''}">${fmt(b)}</b>`;
   return `<div class="stats3">${row('파워', cur.pow, nw.pow, 200, v => v)}${row('공격', cur.atk, nw.atk, 40, v => v)}${row('빠르기', cur.spd, nw.spd, SPD_MAX, v => `${Math.round((1 + v) * 100)}%`)}</div>`;
 }
-// 곡괭이 공방 (기획 73번, 97번): 작업대 가운데 다음 곡괭이 그림, 오르는 능력, 재료와 돈, 망치질. 5강(전직)과 길 바꾸기는 위에서 길(보석)을 고름
+// 곡괭이 공방 (기획 73번, 97번): 작업대 가운데 다음 곡괭이 그림, 오르는 능력, 재료와 돈, 망치질. 5강(전직)은 위에서 길(보석)을 고름
 let forgeSel = null;
-const forgeIsPath = F => F.mode === 'up' && (!S.path || F.path !== S.path);   // 전직이나 길 바꾸기
+const forgeIsPath = F => F.mode === 'up' && !S.path;   // 전직 (길 바꾸기는 없고 초기화만, 기획 97번)
 function forgeNeed() { const F = forgeSel; return F.mode === 'up' ? { ...(forgeIsPath(F) ? PATH_COST(PATHS[F.path].gem) : upCost()).need } : { ...PICKS[S.pick + 1].need }; }
 const forgeGold = () => (forgeSel.mode === 'up' ? (forgeIsPath(forgeSel) ? PATH_COST('').gold : upCost().gold) : PICKS[S.pick + 1].gold);
 function showForge(mode, arg) {
   if ((mode === 'next' && !PICKS[S.pick + 1]) || (mode === 'up' && S.pick < 4)) return;
   if (!forgeSel || forgeSel.mode !== mode || arg !== undefined) {
-    const first = Object.keys(PATHS).find(k => k !== S.path && have(PATHS[k].gem) > 0) || Object.keys(PATHS).find(k => k !== S.path);
-    forgeSel = { mode, sw: arg === 'switch', path: mode !== 'up' ? null : arg === 'switch' ? first : arg || S.path || first };
+    const first = Object.keys(PATHS).find(k => have(PATHS[k].gem) > 0) || 'fire';
+    forgeSel = { mode, path: mode !== 'up' ? null : S.path || arg || first };
   }
   const F = forgeSel, up = mode === 'up', t = up ? 4 : S.pick + 1, isPath = up && forgeIsPath(F);
-  const lvNew = up ? (isPath ? 1 : (S.pathLv || 1) + 1) : 0, plusNew = up ? (S.path && isPath ? S.plus || 0 : (S.plus || 0) + 1) : 0;
+  const lvNew = up ? (isPath ? 1 : (S.pathLv || 1) + 1) : 0, plusNew = up ? (S.plus || 0) + 1 : 0;
   const effs = up ? PATHS[F.path].eff(lvNew) : {};
   const cfg = up ? pathCfg(F.path) : { c: TIER_COL[t], hd: 'wood', ad: [], sp: 0 };
   const name = up ? `${PATHS[F.path].n} 곡괭이 +${4 + plusNew}` : PICKS[t].name;
-  const choose = isPath ? `<div class="paths">${Object.entries(PATHS).filter(([k]) => k !== S.path).map(([k, P]) => `<button class="${F.path === k ? 'on' : ''}" data-a="fsel" data-o="${k}"><span class="ore ${P.gem}"></span><b>${P.n}</b><small>${P.d}</small></button>`).join('')}</div>` : '';
+  const choose = isPath ? `<div class="paths">${Object.entries(PATHS).map(([k, P]) => `<button class="${F.path === k ? 'on' : ''}" data-a="fsel" data-o="${k}"><span class="ore ${P.gem}"></span><b>${P.n}</b><small>${P.d}</small></button>`).join('')}</div>` : '';
   const need = forgeNeed(), ok = hasAll(need) && S.gold >= forgeGold();
-  const body = `<div class="forgeui"><div class="bench${cfg.sp ? ' sp' : ''}"><i class="circ c1"></i><i class="circ c2"></i><canvas width="360" height="360" data-pick='${JSON.stringify(cfg)}'></canvas></div>${choose}<p class="pvname">${name}</p>${statBars(statFor(S.pick || 0, curEffMap()), statFor(t, effs, plusNew))}${effChips(effs)}${S.path && isPath ? '<p class="warn">길 효과는 처음부터</p>' : ''}<div class="costline">${needHtml(need, forgeGold())}</div></div>`;
-  openSheet(ico('ic_hearth') + (up ? (isPath ? (S.path ? '길 바꾸기' : '전직') : '강화') : '곡괭이 공방'), body, `<button class="btn" data-a="smithyBack">뒤로</button><button class="btn primary" data-a="forgeGo"${ok ? '' : ' disabled'}>망치질</button>`);
+  const body = `<div class="forgeui"><div class="bench${cfg.sp ? ' sp' : ''}"><i class="circ c1"></i><i class="circ c2"></i><canvas width="360" height="360" data-pick='${JSON.stringify(cfg)}'></canvas></div>${choose}<p class="pvname">${name}</p>${statBars(statFor(S.pick || 0, curEffMap()), statFor(t, effs, plusNew))}${effChips(effs)}<div class="costline">${needHtml(need, forgeGold())}</div></div>`;
+  openSheet(ico('ic_hearth') + (up ? (isPath ? '전직' : '강화') : '곡괭이 공방'), body, `<button class="btn" data-a="smithyBack">뒤로</button><button class="btn primary" data-a="forgeGo"${ok ? '' : ' disabled'}>망치질</button>`);
 }
-function forgeSelect(k, id) { if (!forgeSel || !PATHS[id] || id === S.path) return; forgeSel.path = id; showForge(forgeSel.mode); }
+function forgeSelect(k, id) { if (!forgeSel || !PATHS[id] || S.path) return; forgeSel.path = id; showForge(forgeSel.mode); }
 function startHammer() {
   const F = forgeSel; if (!F || !hasAll(forgeNeed()) || S.gold < forgeGold()) return;
   const P = F.mode === 'up' ? PICKS[4] : PICKS[S.pick + 1];
   openHammer('망치질', P.period, P.zone, q => finishForge(q));
+}
+// 전직 초기화 (기획 97번): 금 곡괭이 +4로 돌아가고 전직부터 쓴 보석, 주괴, 돈을 모두 돌려받음
+function pathReset() {
+  if (!S.path) return; const sp = S.pathSpent || { gold: 0, items: {} };
+  Object.entries(sp.items).forEach(([k, n]) => give(k, n)); S.gold += sp.gold;
+  S.path = null; S.pathLv = 0; S.plus = 0; S.pathSpent = null;
+  SFX.stairs(); toast(`${ico('ic_pick')}${pickName()}`); save(); renderHud(); renderDock(); showSmithy('pick');
 }
 // 막대 놀이: period 바늘이 한 번 오가는 초(두드릴 때마다 빨라짐), zone 맞는 칸 넓이, done(품질 0~2)
 function openHammer(title, period, zone, done) {
@@ -5515,7 +5522,9 @@ function finishForge(q) {
   Object.entries(need).forEach(([k, n]) => { take(k, n); }); S.gold -= gold;
   let news = '';
   if (F.mode === 'up') {
-    if (forgeIsPath(F)) { if (!S.path) S.plus = 1; S.path = F.path; S.pathLv = 1; news = `${PATHS[F.path].n}의 길`; }   // 전직은 5강, 길 바꾸기는 단계 그대로
+    // 전직부터 쓴 것은 모두 적어 둠 (전직 초기화 때 돌려줌)
+    const sp = S.pathSpent || (S.pathSpent = { gold: 0, items: {} }); sp.gold += gold; Object.entries(need).forEach(([k, n]) => { sp.items[k] = (sp.items[k] || 0) + n; });
+    if (forgeIsPath(F)) { S.plus = 1; S.path = F.path; S.pathLv = 1; news = `${PATHS[F.path].n}의 길`; }
     else { S.plus = (S.plus || 0) + 1; S.pathLv = (S.pathLv || 1) + 1; }
     S.pickQ = q; questEvent();
   } else { S.pick += 1; S.pickQ = q; questEvent('pick'); }
@@ -5790,7 +5799,7 @@ document.addEventListener('input', e => { if (e.target.dataset && e.target.datas
 document.addEventListener('change', e => { if (e.target.dataset && (e.target.dataset.vol === 'sfx' || e.target.dataset.vol === 'master')) SFX.coin(); });
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; act(b); });
 /* 확정 (기획 66번): 돈이나 물건이 빠지는 단추는 한 번 더 묻고 확정. 확정 창엔 무엇인지와 값만 */
-const CONFIRM = new Set(['sleep', 'campSleep', 'kcookSel', 'kcook', 'board', 'donate', 'travel', 'walk', 'restore', 'home', 'buy', 'mbuy', 'nbuy', 'nsell', 'sharp', 'smelt', 'donate', 'craft', 'combine', 'cut', 'donkey', 'fix', 'rail', 'kreq', 'inn', 'sellAll', 'forgeGo', 'spHammer', 'calmHeart']);
+const CONFIRM = new Set(['sleep', 'campSleep', 'kcookSel', 'kcook', 'board', 'donate', 'travel', 'walk', 'restore', 'home', 'buy', 'mbuy', 'nbuy', 'nsell', 'pathReset', 'smelt', 'donate', 'craft', 'combine', 'cut', 'donkey', 'fix', 'rail', 'kreq', 'inn', 'sellAll', 'forgeGo', 'calmHeart']);
 let autoOk = false, cfPend = null;   // autoOk: 시험용 (확정을 건너뜀)
 function askConfirm(b) {
   cfPend = { html: sheet.innerHTML, closable: sheetClosable, a: b.dataset.a, o: b.dataset.o, n: b.dataset.n };
@@ -5831,6 +5840,7 @@ function act(b) {
   else if (a === 'smelt') smelt(b.dataset.o);
   else if (a === 'forge') showForge('next');
   else if (a === 'forgeUp') showForge('up', b.dataset.o || null);
+  else if (a === 'pathReset') pathReset();
   else if (a === 'fsel') forgeSelect(b.dataset.k, b.dataset.o);
   else if (a === 'calmHeart') calmHeart();
   else if (a === 'ending') showEnding(n);
