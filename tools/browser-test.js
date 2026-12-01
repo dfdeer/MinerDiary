@@ -504,6 +504,11 @@ const shot = process.argv[2];
   ok(await page.evaluate(() => window.MinerDiary.maxFloor()) === 7 && (await quest()).includes('다리'), '구리 곡괭이로 깊이 7까지, 다음 퀘스트 「강가 다리 고치기」');
   // 13-0x. 날 세우기는 없어지고 곡괭이 강화 한 줄로 (기획 97번)
   ok(await page.evaluate(() => { showSmithy(); return !document.querySelector('#sheet [data-o="sharp"]'); }), '대장간에 날 세우기 칸 없음 (곡괭이 강화 한 줄)');
+  // 전직 전 날 세우기 (기획 101번): 구리 곡괭이부터 날 다섯 칸을 채워야 다음 곡괭이
+  await page.evaluate(() => showSmithy('pick'));
+  ok(await page.locator('#sheet .pips i').count() === 5 && await page.locator('#sheet [data-a="forge"]').count() === 0 && await page.locator('#sheet [data-a="edge"]').count() === 1, '구리 곡괭이엔 날 다섯 칸, 다 채우기 전엔 철 곡괭이 단추 대신 날 세우기');
+  const eg = await page.evaluate(() => { S.inv.copperBar = (S.inv.copperBar || 0) + 10; S.gold += 500; const p0 = pickPower(), g0 = S.gold; for (let i = 0; i < 6; i++) edgeUp(); return { p0, p1: pickPower(), edge: S.edge, cu: S.inv.copperBar || 0, g: g0 - S.gold }; });
+  ok(eg.edge === 5 && eg.p1 === eg.p0 + 15 && eg.cu === 0 && eg.g === 500 && await page.locator('#sheet [data-a="forge"]').count() === 1, `날 한 칸마다 구리 주괴 2와 🪙100, 파워 +3, 다섯 칸이 차면 철 곡괭이 단추 (${JSON.stringify(eg)})`);
   await page.evaluate(() => showSmithy('tool'));
   ok(await page.locator('#sheet [data-a="craft"][data-o="sickle"]').count() === 1, '도구 화면에서 낫을 만들 수 있음');
   await page.click('#sheet [data-a="close"]');
@@ -667,6 +672,7 @@ const shot = process.argv[2];
   await forge();
   s = await st();
   ok(s.pick === 2 && !P(s, 'ironBar') && await page.evaluate(() => window.MinerDiary.maxFloor()) === 10, '철 곡괭이로 단단한 바위와 깊이 10까지');
+  ok(s.edge === 0 && !s.edgePow, '새 곡괭이를 만들면 날 칸은 새로 (전직 전 날 파워는 곡괭이마다)');
 
   // 13-0f. 세공소: (깊이 7을 갔다 치고) 고치고, 원석을 막대 놀이로 깎아 보석
   await page.evaluate(() => { S.deepest = 7; questEvent(); S.inv.ironBar = (S.inv.ironBar || 0) + 3; S.inv.crystal = 3; S.gold += 1600; renderHud(); });
@@ -1001,8 +1007,8 @@ const shot = process.argv[2];
     await page.click('#sheet [data-a="calmHeart"]');
     ok((await st()).heartCalm > 0 && (await page.textContent('#sheet h2')).includes('산의 심장') && await page.locator('#sheet [data-a="close"]').count() === 0, '바치면 심장이 잠들고 엔딩 이야기가 시작됨 (도중엔 닫기 없음)');
     for (let k = 0; k < 6; k++) await page.click('#sheet [data-a="ending"]:not(:has-text("이전"))');
-    ok((await page.textContent('#sheet')).includes('마을이 다시 숨을 쉼') && (await page.textContent('#sheet')).includes('지난 날'), '엔딩 끝엔 기록 카드');
-    await page.click('#sheet [data-a="endingDone"]');
+    await page.waitForTimeout(400);
+    ok(await page.evaluate(() => document.getElementById('sheet').hidden || !document.querySelector('#sheet .endcard')) && (await page.textContent('#toast')).includes('축제'), '이야기가 끝나면 기록 카드 없이 광장 축제로 이어짐 (엔딩 화면 없음)');
     if (shot) await page.screenshot({ path: path.join(shot, 'heart.png') });
     await page.evaluate(() => toVillage('home'));
     await page.waitForTimeout(300);
@@ -1014,7 +1020,7 @@ const shot = process.argv[2];
 
   // 13-3. 곡괭이 전직과 강화 (기획 97번): 금 곡괭이 다음 5강에서 보석으로 길을 고르고, 강화는 주괴와 내 길 보석, 길을 바꾸면 길 효과만 처음부터
   {
-    await page.evaluate(() => { closeSheet(); S.pick = 4; S.pickQ = 0; S.path = null; S.pathLv = 0; S.plus = 0; Object.assign(S.inv, { rubyGem: 6, sapphireGem: 4, diamondGem: 4, emeraldGem: 0, goldBar: 9, ironBar: 9, copperBar: 20 }); S.edge = 0; S.edgePow = 0; S.gold += 20000; renderHud(); });
+    await page.evaluate(() => { closeSheet(); S.pick = 4; S.pickQ = 0; S.path = null; S.pathLv = 0; S.plus = 0; S.edge = 5; S.edgePow = 15; Object.assign(S.inv, { rubyGem: 6, sapphireGem: 4, diamondGem: 4, emeraldGem: 0, goldBar: 9, ironBar: 9, copperBar: 20 }); S.gold += 20000; renderHud(); });
     await smithy('pick');
     ok(await page.locator('#sheet [data-a="forgeUp"]').count() === 1 && await page.locator('#sheet [data-a="codex"],#sheet [data-a="forgeSp"]').count() === 0, '금 곡괭이 다음엔 전직 단추 (특수 곡괭이와 도감은 없음)');
     await page.click('#sheet [data-a="forgeUp"]');
@@ -1035,7 +1041,7 @@ const shot = process.argv[2];
     ok(await page.locator('#sheet [data-a="forgeUp"][data-o="fire"]').count() === 0 && await page.locator('#sheet .pips i').count() === 5, '전직 뒤엔 날 세우기 다섯 칸을 채워야 강화가 열림');
     const pw0 = await page.evaluate(() => pickPower());
     for (let k = 0; k < 5; k++) await page.click('#sheet [data-a="edge"]');
-    ok(await page.evaluate(p => S.edge === 5 && pickPower() === p + 10 && have('copperBar') < 20, pw0) && await page.locator('#sheet [data-a="forgeUp"][data-o="fire"]').count() === 1, '날 세우기 한 칸마다 파워 +2(구리 주괴), 다섯 칸이 차면 강화 단추');
+    ok(await page.evaluate(p => S.edge === 5 && pickPower() === p + 15 && have('copperBar') < 20, pw0) && await page.locator('#sheet [data-a="forgeUp"][data-o="fire"]').count() === 1, '날 세우기 한 칸마다 파워 +3(구리 주괴), 다섯 칸이 차면 강화 단추');
     await page.click('#sheet [data-a="forgeUp"][data-o="fire"]'); await page.click('#sheet [data-a="forgeGo"]'); await hitQ(page);
     const r2 = await page.evaluate(() => ({ plus: S.plus, lv: S.pathLv, edge: S.edge, name: pickName(), atk: power(), next: upCost() }));
     ok(r2.plus === 2 && r2.lv === 2 && r2.edge === 0 && r2.name === '불꽃 곡괭이 +6' && r2.atk > r1.atk && r2.next.need.rubyGem >= 1 && r2.next.need.sapphireGem >= 1 && r2.next.need.diamondGem >= 1, `강화하면 +6, 불꽃 길 효과(공격)도 커지고 다음 강화엔 주괴와 루비 보석 (${JSON.stringify(r2)})`);
@@ -1045,7 +1051,7 @@ const shot = process.argv[2];
     ok(await page.locator('#sheet [data-a="pathReset"]').count() === 1 && await page.locator('#sheet [data-o="switch"]').count() === 0, '전직하면 곡괭이 칸에 강화와 전직 초기화 단추 (길 바꾸기는 없음)');
     await page.click('#sheet [data-a="pathReset"]');
     const r3 = await page.evaluate(() => ({ path: S.path, plus: S.plus, edgePow: S.edgePow, name: pickName(), ruby: have('rubyGem'), sa: have('sapphireGem'), di: have('diamondGem'), cu: have('copperBar'), gold: S.gold, iron: have('ironBar'), goldBar: have('goldBar') }));
-    ok(!r3.path && r3.plus === 0 && !r3.edgePow && r3.cu === 20 && r3.name === '금 곡괭이' && r3.ruby === 6 && r3.sa === 4 && r3.di === 4 && r3.gold > before.gold && r3.iron === 9 && r3.goldBar === 9, `전직 초기화하면 금 곡괭이로 돌아가고 루비 보석, 주괴, 돈을 모두 돌려받음 (${JSON.stringify(r3)})`);
+    ok(!r3.path && r3.plus === 0 && r3.edgePow === 15 && r3.cu === 20 && r3.name === '금 곡괭이' && r3.ruby === 6 && r3.sa === 4 && r3.di === 4 && r3.gold > before.gold && r3.iron === 9 && r3.goldBar === 9, `전직 초기화하면 금 곡괭이(날 다섯 칸은 그대로)로 돌아가고 루비 보석, 주괴, 돈을 모두 돌려받음 (${JSON.stringify(r3)})`);
     await page.click('#sheet [data-a="forgeUp"]');
     ok(await page.locator('#sheet .paths:not(.sub) button').count() === 4, '초기화 뒤엔 다시 길 넷 중에서 전직');
     await page.click('#sheet [data-a="smithyBack"]');

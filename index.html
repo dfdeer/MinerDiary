@@ -72,7 +72,6 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .goal i{position:absolute;left:0;bottom:0;height:4px;background:var(--accent)}
 .goal span{color:var(--accent)}
 .dockr{display:flex;gap:8px;pointer-events:auto}
-.endcard{text-align:center}.endcard .pvname{font-size:22px;color:var(--accent);margin:6px 0 12px}
 .day .wxi .ico{width:16px;height:16px;margin:0 2px 0 0;vertical-align:-3px}
 .bag{height:44px;min-width:44px;border-radius:14px;padding:0 12px;display:flex;align-items:center;gap:6px;font-weight:700}
 .dock button:active,.pill.icon:active{transform:translateY(2px)}
@@ -502,16 +501,19 @@ const PATHS = {
 const SUB_EFF = { fire: lv => ({ atk: 1 + lv }), wave: lv => ({ magnet: Math.round(2 * lv) / 100 }), star: lv => ({ pow: 4 * lv }), leaf: lv => ({ luck: Math.round(1.5 * lv * 10) / 1000 }) };
 const PATH_COST = (gem, subs = []) => { const need = { [gem]: 3, goldBar: 3 }; subs.forEach(k => { need[PATHS[k].gem] = 1; }); return { need, gold: 5000 }; };
 const UP_BARS = ['copperBar', 'ironBar', 'silverBar', 'goldBar'];
-const upCost = () => { const k = S.plus || 0, P = PATHS[S.path], need = { [P.gem]: 1 + Math.floor(k / 3) }; (S.subs || []).forEach(sk => { need[PATHS[sk].gem] = 1 + Math.floor(k / 5); }); return { need, gold: Math.round(3000 * Math.pow(1.22, k - 1) / 50) * 50 }; };
+const upCost = () => { const k = S.plus || 0, P = PATHS[S.path], need = { [P.gem]: 1 + Math.floor(k / 4) }; (S.subs || []).forEach(sk => { need[PATHS[sk].gem] = 1 + Math.floor(k / 6); }); return { need, gold: 3000 + 600 * Math.max(0, k - 1) }; };
 const plusLuck = () => (S.plus || 0) * .01;
-// 날 세우기 (12/1 사용자 결정): 전직 뒤 날 칸 다섯을 채워야 다음 강화가 열림. 한 칸마다 파워 +2, 망치질 없이 주괴와 돈.
-// 주괴는 단계가 오를수록 좋은 것: +5~+8 구리, +9~+12 철, +13~+16 은, 그 뒤 금
-const EDGE_N = 5, EDGE_POW = 2;
-const edgeCost = () => { const k = S.plus || 1; return { need: { [UP_BARS[Math.min(3, Math.floor((k - 1) / 4))]]: 2 + Math.floor(k / 3) }, gold: Math.round(300 * Math.pow(1.15, k - 1) / 50) * 50 }; };
+// 날 세우기 (12/1 사용자 결정, 기획 101번): 구리 곡괭이부터 곡괭이마다 날 칸 다섯을 채워야 다음 곡괭이(금 곡괭이는 전직), 전직 뒤엔 강화마다 다섯 칸.
+// 한 칸마다 파워 +3, 망치질 없이 주괴와 돈. 전직 전엔 그 곡괭이 주괴, 전직 뒤엔 단계가 오를수록 좋은 주괴 (+5~+8 구리, +9~+12 철, +13~+16 은, 그 뒤 금)
+const EDGE_N = 5, EDGE_POW = 3;
+const EDGE_PRE_GOLD = [0, 100, 200, 400, 700];
+const edgeOn = () => !!S.path || (S.pick || 0) >= 1;
+const edgeCost = () => { if (!S.path) return { need: { [UP_BARS[Math.max(0, (S.pick || 1) - 1)]]: 2 }, gold: EDGE_PRE_GOLD[S.pick || 1] }; const k = S.plus || 1; return { need: { [UP_BARS[Math.min(3, Math.floor((k - 1) / 4))]]: 2 + Math.floor(k / 4) }, gold: 300 + 100 * (k - 1) }; };
+const edgeFull = () => (S.edge || 0) >= EDGE_N;
 function edgeUp() {
-  if (!S.path || (S.edge || 0) >= EDGE_N) return; const c = edgeCost(); if (!hasAll(c.need) || S.gold < c.gold) return;
+  if (!edgeOn() || edgeFull()) return; const c = edgeCost(); if (!hasAll(c.need) || S.gold < c.gold) return;
   Object.entries(c.need).forEach(([k, n]) => take(k, n)); S.gold -= c.gold;
-  const sp = S.pathSpent || (S.pathSpent = { gold: 0, items: {} }); sp.gold += c.gold; Object.entries(c.need).forEach(([k, n]) => { sp.items[k] = (sp.items[k] || 0) + n; });
+  if (S.path) { const sp = S.pathSpent || (S.pathSpent = { gold: 0, items: {} }); sp.gold += c.gold; Object.entries(c.need).forEach(([k, n]) => { sp.items[k] = (sp.items[k] || 0) + n; }); }
   S.edge = (S.edge || 0) + 1; S.edgePow = (S.edgePow || 0) + EDGE_POW;
   SFX.dig(); toast(`${ico('ic_pick')}파워 ${pickPower()}`); save(); renderHud(); showSmithy('pick');
 }
@@ -2571,7 +2573,7 @@ function calmHeart() {
   if (S.heartCalm || !hasAll(HEART_NEED)) return;
   Object.entries(HEART_NEED).forEach(([k, n]) => take(k, n)); S.heartCalm = S.day; SFX.fanfare(); questEvent('calm'); save(); renderHud(); showEnding(0);
 }
-// 엔딩: 심장이 잠들고 마을 사람들이 한마디씩, 마지막엔 기록 카드. 그 뒤로도 계속 놀 수 있음
+// 산의 심장 (기획 101번): 엔딩이 아니라 큰 사건. 심장이 잠들고 마을 사람들이 한마디씩, 광장 축제 등불, 그 뒤로도 계속 이어짐
 const ENDING = [
   ['산의 심장', '따뜻한 빛이 굴 가득 번지더니, 떨림이 천천히 멎었어요. 깊은 곳에서 긴 숨소리가 들려요.'],
   ['촌장', '광산에서 들려오던 울림이 오늘 아침 멎었어요. 다들 무슨 일인지 알아요. 고마워요, 정말로.'],
@@ -2581,11 +2583,7 @@ const ENDING = [
   ['촌장', '광장에 등불을 달았어요. 앞으로도 이 마을의 광부로 남아 줘요. 광산은 여전히 끝없이 깊으니까요.'],
 ];
 function showEnding(k) {
-  if (k >= ENDING.length) {
-    const days = S.day, deep = S.deepest;
-    openSheet(`${ico('ic_star')}광부일기`, `<div class="endcard"><p class="pvname">마을이 다시 숨을 쉼</p><div class="rows"><div class="rowi"><span class="nm">${ico('ic_note')}지난 날</span><b>${days}일</b></div><div class="rowi"><span class="nm">${ico('ic_pick')}가장 깊이 간 곳</span><b>깊이 ${deep}</b></div><div class="rowi"><span class="nm">${ico('ic_pick')}곡괭이</span><b>${pickName()}</b></div><div class="rowi"><span class="nm">${ico('ic_treasure')}박물관 기증</span><b>${(S.museum || []).length}</b></div></div></div>`, `<button class="btn primary" data-a="endingDone">계속하기</button>`);
-    return;
-  }
+  if (k >= ENDING.length) { closeSheet(); toast(`${ico('ic_star')}광장에 축제 등불`); SFX.fanfare(); return; }   // 엔딩 화면 없이 이어짐 (기획 101번)
   const [who, line] = ENDING[k];
   openSheet(who, `<p>${line}</p>`, `<span class="tag">${k + 1}/${ENDING.length}</span>${k ? `<button class="btn" data-a="ending" data-n="${k - 1}">이전</button>` : ''}<button class="btn primary" data-a="ending" data-n="${k + 1}">다음</button>`, false);
 }
@@ -5436,11 +5434,12 @@ function showSmithy(tab = smithyTab) {
   if (tab === 'pick') {
     // 1~4강은 다음 곡괭이, 그 뒤는 전직(5강)과 강화. 전직했으면 전직 초기화도 (기획 97번)
     const next = PICKS[S.pick + 1];
-    const btns = next ? `<button class="btn primary" data-a="forge">${ico('ic_hearth')}${next.name}</button>`
-      : !S.path ? `<button class="btn primary" data-a="forgeUp">${ico('ic_hearth')}전직</button>`
+    const edgeBtn = `<button class="btn primary" data-a="edge" ${hasAll(edgeCost().need) && S.gold >= edgeCost().gold ? '' : 'disabled'}>날 세우기</button>`;
+    const btns = next ? (edgeOn() && !edgeFull() ? edgeBtn : `<button class="btn primary" data-a="forge">${ico('ic_hearth')}${next.name}</button>`)
+      : !S.path ? (edgeFull() ? `<button class="btn primary" data-a="forgeUp">${ico('ic_hearth')}전직</button>` : edgeBtn)
       : (S.edge || 0) < EDGE_N ? `<button class="btn primary" data-a="edge" ${hasAll(edgeCost().need) && S.gold >= edgeCost().gold ? '' : 'disabled'}>날 세우기</button><button class="btn" data-a="pathReset">전직 초기화</button>`
       : `<button class="btn primary" data-a="forgeUp" data-o="${S.path}">${ico('ic_hearth')}+${pickLv() + 1}</button><button class="btn" data-a="pathReset">전직 초기화</button>`;
-    const edge = S.path ? `<div class="sharpbox"><div class="pips">${[...Array(EDGE_N)].map((_, i) => `<i class="${i < (S.edge || 0) ? 'on' : ''}"></i>`).join('')}</div>${(S.edge || 0) < EDGE_N ? `<div class="effs"><span>곡괭이 파워 +${EDGE_POW}</span></div><div class="costline">${needHtml(edgeCost().need, edgeCost().gold)}</div>` : `<p class="dim">+${pickLv() + 1} 강화</p>`}</div>` : '';
+    const edge = edgeOn() ? `<div class="sharpbox"><div class="pips">${[...Array(EDGE_N)].map((_, i) => `<i class="${i < (S.edge || 0) ? 'on' : ''}"></i>`).join('')}</div>${(S.edge || 0) < EDGE_N ? `<div class="effs"><span>곡괭이 파워 +${EDGE_POW}</span></div><div class="costline">${needHtml(edgeCost().need, edgeCost().gold)}</div>` : `<p class="dim">${S.path ? `+${pickLv() + 1} 강화` : next ? next.name : '전직'}</p>`}</div>` : '';
     openSheet(ico('ic_pick') + '곡괭이', `${pickCardHtml()}${edge}<div class="pkbtns">${btns}</div>`, back); return;
   }
   if (tab === 'acc' || tab === 'tool') {
@@ -5456,13 +5455,13 @@ function showSmithy(tab = smithyTab) {
     openSheet(ico('ic_ring') + '합치기', recs ? `<div class="rows">${recs}</div>` : '<p class="dim">합칠 장신구 없음</p>', back); return;
   }
   // 첫 화면: 대장간 안 그림 (기획 80번). 용광로, 모루, 숫돌, 연장 벽, 장신구 탁자, 도가니를 누름. 할 수 있는 일이 있으면 작은 알림 점
-  const nOk = kinds => craftList(kinds).filter(craftOk).length, nxt = PICKS[S.pick + 1], upc = !nxt && S.path ? ((S.edge || 0) < EDGE_N ? edgeCost() : upCost()) : null;
+  const nOk = kinds => craftList(kinds).filter(craftOk).length, nxt = PICKS[S.pick + 1], upc = edgeOn() && !edgeFull() ? edgeCost() : !nxt && S.path ? upCost() : null;
   const fuseOk = fuseList().filter(([[a, b]]) => owned(a) && owned(b)).length;
   const smeltable = Object.keys(SMELT).filter(o => smeltN(o) > 0).length;
   const hots = [
     { a: 'smTab', o: 'furnace', box: [20, 92, 180, 330], name: '용광로', sub: FUR() ? `<span class="ore ${FUR().bar}"></span>×${FUR().n}` : '', dot: !FUR() && smeltable ? smeltable : 0 },
     fuseList().length ? { a: 'smTab', o: 'fuse', box: [186, 236, 264, 332], name: '합치기', dot: fuseOk } : null,
-    { a: 'smTab', o: 'pick', box: [272, 168, 404, 332], name: '곡괭이', sub: pickLv() ? `+${pickLv()}` : '', dot: (nxt && hasAll(nxt.need) && S.gold >= nxt.gold) || (upc && hasAll(upc.need) && S.gold >= upc.gold) ? 1 : 0 },
+    { a: 'smTab', o: 'pick', box: [272, 168, 404, 332], name: '곡괭이', sub: pickLv() ? `+${pickLv()}` : '', dot: (nxt && !upc && hasAll(nxt.need) && S.gold >= nxt.gold) || (upc && hasAll(upc.need) && S.gold >= upc.gold) ? 1 : 0 },
     { a: 'smTab', o: 'tool', box: [288, 38, 492, 160], name: '도구', dot: nOk(['tool', 'item']) },
     { a: 'smTab', o: 'acc', box: [518, 150, 636, 332], top: 1, name: '장신구', dot: nOk(['acc', 'slot']) },
   ];
@@ -5529,7 +5528,7 @@ const forgeGold = () => (forgeSel.mode === 'up' ? (forgeIsPath(forgeSel) ? PATH_
 const GEM_AT = { fire: '화산', wave: '항구', star: '산마을', leaf: '신비한 숲' };
 const pathOpen = k => k !== 'wave' || !!(S.visited || {}).port;
 function showForge(mode, arg) {
-  if ((mode === 'next' && !PICKS[S.pick + 1]) || (mode === 'up' && (S.pick < 4 || (S.path && (S.edge || 0) < EDGE_N)))) return;
+  if ((mode === 'next' && (!PICKS[S.pick + 1] || (edgeOn() && !edgeFull()))) || (mode === 'up' && (S.pick < 4 || !edgeFull()))) return;
   if (!forgeSel || forgeSel.mode !== mode || arg !== undefined) {
     const byHave = Object.keys(PATHS).filter(pathOpen).sort((a, b) => have(PATHS[b].gem) - have(PATHS[a].gem)), path = mode !== 'up' ? null : S.path || arg || byHave[0];
     forgeSel = { mode, path, subs: path ? byHave.filter(k => k !== path).slice(0, 2) : [] };   // 보조는 많이 가진 보석 둘로 먼저 골라 둠
@@ -5560,7 +5559,7 @@ function startHammer() {
 function pathReset() {
   if (!S.path) return; const sp = S.pathSpent || { gold: 0, items: {} };
   Object.entries(sp.items).forEach(([k, n]) => give(k, n)); S.gold += sp.gold;
-  S.path = null; S.subs = []; S.pathLv = 0; S.plus = 0; S.edge = 0; S.edgePow = 0; S.pathSpent = null;
+  S.path = null; S.subs = []; S.pathLv = 0; S.plus = 0; S.edge = EDGE_N; S.edgePow = EDGE_N * EDGE_POW; S.pathSpent = null;
   SFX.stairs(); toast(`${ico('ic_pick')}${pickName()}`); save(); renderHud(); renderDock(); showSmithy('pick');
 }
 // 막대 놀이: period 바늘이 한 번 오가는 초(두드릴 때마다 빨라짐), zone 맞는 칸 넓이, done(품질 0~2)
@@ -5593,10 +5592,10 @@ function finishForge(q) {
   if (F.mode === 'up') {
     // 전직부터 쓴 것은 모두 적어 둠 (전직 초기화 때 돌려줌)
     const sp = S.pathSpent || (S.pathSpent = { gold: 0, items: {} }); sp.gold += gold; Object.entries(need).forEach(([k, n]) => { sp.items[k] = (sp.items[k] || 0) + n; });
-    if (forgeIsPath(F)) { S.plus = 1; S.path = F.path; S.subs = [...F.subs]; S.pathLv = 1; news = `${PATHS[F.path].n}의 길`; }
+    if (forgeIsPath(F)) { S.plus = 1; S.path = F.path; S.subs = [...F.subs]; S.pathLv = 1; S.edge = 0; news = `${PATHS[F.path].n}의 길`; }
     else { S.plus = (S.plus || 0) + 1; S.pathLv = (S.pathLv || 1) + 1; S.edge = 0; }
     S.pickQ = q; questEvent();
-  } else { S.pick += 1; S.pickQ = q; questEvent('pick'); }
+  } else { S.pick += 1; S.pickQ = q; S.edge = 0; S.edgePow = 0; questEvent('pick'); }   // 전직 전 날은 곡괭이마다 새로
   SFX.stairs(); save(); renderHud(); renderDock();
   openSheet('대장장이', `<p>${pickName()} 완성이에요. ${['쓸 만하게 나왔네요.', '솜씨가 좋은데요.', '이건 정말 잘 나왔어요.'][q]}</p><div class="feat"><span>${ico('ic_pick')}${pickName()} ${qBadge(S.pickQ)}</span>${news ? `<span>${ico('ic_star')}${news}</span>` : ''}</div>`);
 }
@@ -5915,7 +5914,6 @@ function act(b) {
   else if (a === 'calmHeart') calmHeart();
   else if (a === 'ending') showEnding(n);
   else if (a === 'endingAgain') showEnding(0);
-  else if (a === 'endingDone') { closeSheet(); toast(`${ico('ic_star')}광장에 축제 등불`); }
   else if (a === 'forgeGo') startHammer();
   else if (a === 'smithyBack') { forgeSel = null; showSmithy('pick'); }
   else if (a === 'smTab') showSmithy(b.dataset.o);
