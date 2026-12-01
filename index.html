@@ -525,8 +525,8 @@ function pickEff(k) { if (!S || !S.path || !PATHS[S.path]) return 0; return path
 const pickName = () => (S.path && PATHS[S.path] ? `${PATHS[S.path].n} 곡괭이 +${pickLv()}` : PK().name);
 // 곡괭이질 빠르기 (기획 71번): 품질, 자루, 추가 재료, 장갑, 특수 효과에서 오르고 최대 +40%
 const SPD_MAX = .4, swingSpd = () => Math.min(SPD_MAX, [0, .05, .1][S.pickQ || 0] + accEff('spd'));
-// 바위 단단함 (12/1 사용자 결정): 바위마다 단단함이 있고 칠 때마다 파워만큼 깎임. 칠 때마다 기력 1. 깊을수록 단단하고 단단한 바위는 세 배(별의 길 등 'hard'로 줄어듦)
-const rockHP = t => (12 + 5 * Math.max(0, (S.deep && S.deep.L) || 0)) * (t === 'h' ? Math.max(1, 3 - accEff('hard')) : 1);
+// 바위 단단함 (12/1 사용자 결정, 기본 3번): 바위마다 단단함이 있고 칠 때마다 파워만큼 깎임. 칠 때마다 기력 1. 깊을수록 단단하고 단단한 바위는 세 배(별의 길 등 'hard'로 줄어듦)
+const rockHP = t => (27 + 6 * Math.max(0, ((S.deep && S.deep.L) || 0) - 1)) * (t === 'h' ? Math.max(1, 3 - accEff('hard')) : 1);   // 기본 3번 (12/1): 깊이 1에서 낡은 곡괭이 3번, 구리 2번, 철부터 1번
 const hitsFor = t => Math.max(1, Math.ceil(rockHP(t) / Math.max(1, pickPower())));
 const digCost = t => hitsFor(t);   // 바위 하나를 깨는 데 드는 기력 (= 칠 횟수)
 const PHASES = [{ name: '아침', at: 0 }, { name: '점심', at: 30 }, { name: '저녁', at: 60 }, { name: '새벽', at: 90 }];

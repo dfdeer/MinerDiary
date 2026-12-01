@@ -210,15 +210,16 @@ const shot = process.argv[2];
   s = await st();
   ok(s.deep.L === 3 && s.deepest === 3, '깊이 3 도달');
 
-  // 6. 광석 캐기: 벽에 박힌 광석을 누르면 걸어가서 캐고 가방에 담김 (기력 2, 걸음 기력 따로)
+  // 6. 광석 캐기: 벽에 박힌 광석을 누르면 걸어가서 깨질 때까지 알아서 치고 가방에 담김 (칠 때마다 기력 1, 걸음 기력 따로, 12/1)
   for (let k = 0; k < 5; k++) {
     const r = await page.evaluate(() => window.MinerDiary.nearRock());
     await page.evaluate(([x, y]) => window.MinerDiary.setCell(x, y, 'r', 'copper'), r);
+    const hits = await page.evaluate(() => digCost('r'));
     const a = await st();
     await tap(r[0], r[1]);
     const b = await st();
-    ok((await cell(r[0], r[1])).t === 'f' && spent(a, b) === 2 && [1, 2].includes((b.carry.copper || 0) - (a.carry.copper || 0)), `광석 바위를 캐면 가방에 구리 1개(연달아 캐면 가끔 2개), 기력 2 (${k + 1})`);
-    if (k === 0) ok((await page.evaluate(() => window.MinerDiary.efloats())).includes('-2'), '기력이 줄면 노란 숫자 -2가 떠오름');
+    ok((await cell(r[0], r[1])).t === 'f' && spent(a, b) === hits && [1, 2].includes((b.carry.copper || 0) - (a.carry.copper || 0)), `광석 바위를 한 번 누르면 ${hits}번 쳐서 캐고 가방에 구리 1개(연달아 캐면 가끔 2개), 기력 ${hits} (${k + 1})`);
+    if (k === 0) ok((await page.evaluate(() => window.MinerDiary.efloats())).includes('-1'), '칠 때마다 기력이 줄며 노란 숫자 -1이 떠오름');
   }
   // 6-1. 반짝임: 벽 너머 못 본 칸에 광석이 있을 때만
   ok(await page.evaluate(() => {
@@ -929,8 +930,8 @@ const shot = process.argv[2];
   const hB = await st();
   ok((await cell(hr[0], hr[1])).t === 'f' && hc.n === Math.ceil(hc.hp / hc.pw) && hc.n >= 2 && spent(hA, hB) === hc.n, `철 곡괭이로 단단한 바위를 한 번 눌러 ${hc.n}번 쳐서 깸, 칠 때마다 기력 1 (${JSON.stringify(hc)})`);
   // 파워가 높으면 덜 침 (12/1): 깊을수록 단단하고, 파워가 오르면 한 번에
-  const pw = await page.evaluate(() => { const L0 = S.deep.L, p0 = S.pick; S.deep.L = 30; const a = digCost('r'); S.pick = 4; const b = digCost('r'); S.edgePow = 100; const c = digCost('r'), atk = power(); S.edgePow = 0; const atk0 = power(); S.pick = p0; S.deep.L = L0; return { a, b, c, up: atk - atk0 }; });
-  ok(pw.a > pw.b && pw.b > pw.c && pw.c === 1 && pw.up === 5, `깊은 바위는 여러 번, 파워가 오를수록 덜 치고, 토벌 공격도 파워 20마다 +1 (${JSON.stringify(pw)})`);
+  const pw = await page.evaluate(() => { const L0 = S.deep.L, p0 = S.pick; S.deep.L = 30; const a = digCost('r'); S.pick = 4; const b = digCost('r'); S.edgePow = 300; const c = digCost('r'); S.edgePow = 100; const atk = power(); S.edgePow = 0; const atk0 = power(); S.deep.L = 1; S.pick = 0; const base = digCost('r'); S.pick = p0; S.deep.L = L0; return { a, b, c, up: atk - atk0, base }; });
+  ok(pw.a > pw.b && pw.b > pw.c && pw.c === 1 && pw.up === 5 && pw.base === 3, `깊은 바위는 여러 번, 파워가 오를수록 덜 치고, 토벌 공격도 파워 20마다 +1 (${JSON.stringify(pw)})`);
   await page.evaluate(() => { S.carry.copper = 3; showBag(); });
   await page.click('#sheet [data-a="use"][data-o="tent"]');
   s = await st();
@@ -1314,8 +1315,9 @@ const shot = process.argv[2];
   for (let k = 0; k < 3; k++) {
     const r = await desk.evaluate(() => window.MinerDiary.nearRock());
     await desk.evaluate(([x, y]) => window.MinerDiary.setCell(x, y, 'r', ''), r);
+    const hits = await desk.evaluate(() => digCost('r'));
     const a = await d.st(); await d.tap(r[0], r[1]); const b = await d.st();
-    dug.push((await desk.evaluate(([x, y]) => window.MinerDiary.cell(x, y).t, r)) === 'f' && (a.energy - b.energy) - (Math.floor(b.deep.steps / 8) - Math.floor(a.deep.steps / 8)) === 2);
+    dug.push((await desk.evaluate(([x, y]) => window.MinerDiary.cell(x, y).t, r)) === 'f' && (a.energy - b.energy) - (Math.floor(b.deep.steps / 8) - Math.floor(a.deep.steps / 8)) === hits);
   }
   ok(dug.every(Boolean), '컴퓨터 화면에서도 누른 칸이 정확히 캐짐');
   if (shot) await desk.screenshot({ path: path.join(shot, 'desktop.png') });
