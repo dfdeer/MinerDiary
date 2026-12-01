@@ -695,7 +695,7 @@ const shot = process.argv[2];
   await page.click('#sheet [data-a="restore"][data-o="gate"]');
   ok((await st()).restored.includes('gate') && (await quest()).includes('사냥'), '성벽 문을 고치면 퀘스트 「성 밖에서 사냥」');
   await page.click('#sheet [data-a="close"]');
-  ok(await page.evaluate(() => power() === PICK_ATK[S.pick] && !document.querySelector('[data-a="sword"]')), '검은 없고 공격력은 곡괭이 단계를 따름 (기획 70번)');
+  ok(await page.evaluate(() => power() === PICK_ATK[S.pick] + Math.floor(pickPower() / 20) && !document.querySelector('[data-a="sword"]')), '검은 없고 공격력은 곡괭이 단계와 파워(20마다 +1)를 따름 (기획 70번, 98번)');
   await visit('gate', '#sheet [data-a="stage"][data-n="0"]');
   ok(await page.locator('#sheet [data-a="stage"][data-n="0"]').isDisabled() === (await page.evaluate(() => phaseIndex())) < 1 && await page.locator('#sheet [data-a="stage"][data-n="1"]').isDisabled(), '성벽 문은 점심부터 열리고, 토벌 2단계는 1단계를 깨야 열림');
   await page.click('#sheet [data-a="close"]');
