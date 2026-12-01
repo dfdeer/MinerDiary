@@ -348,7 +348,7 @@ const OBJ = [
   { id: 'forest', gx: FGATE[0], gy: FGATE[1], w: 1, d: 1, stage: 0, kind: 'fgate', name: '숲', ruin: '막힌 숲 문', icon: 'ic_tree', feat: ['숲 탐험', '채집'], door: [FGATE[0] + 1, FGATE[1]] },
   { id: 'kitchen', gx: 12, gy: 23, w: 3, d: 3, stage: 7, kind: 'kitchen', name: '식당', ruin: '닫힌 식당', icon: 'ic_rest', feat: ['요리', '주민 의뢰'], door: [13, 26] },
   { id: 'market', gx: 22, gy: 23, w: 5, d: 4, stage: 4, kind: 'market', name: '시장', ruin: '빈 시장 터', icon: 'ic_shop', feat: ['매일 바뀌는 시세', '음식 상인', '재료 상인'], door: [23, 27] },
-  { id: 'gate', gx: GATE[0], gy: GATE[1], w: 1, d: 1, stage: 9, kind: 'gate', name: '성벽 문', ruin: '닫힌 성벽 문', feat: ['성 밖 사냥터'] },
+  { id: 'gate', gx: GATE[0], gy: GATE[1], w: 1, d: 1, stage: 9, kind: 'gate', name: '성벽 문', ruin: '닫힌 성벽 문', feat: ['성 밖 토벌'] },
   { id: 'jewel', gx: 21, gy: 6, w: 2, d: 2, stage: 6, kind: 'jewel', name: '세공소', ruin: '부서진 세공소', icon: 'ic_shard', feat: ['보석 세공'], door: [21, 8] },
   { id: 'museum', gx: 8, gy: 30, w: 4, d: 4, stage: 12, kind: 'museum', name: '박물관', ruin: '무너진 박물관', icon: 'ic_treasure', feat: ['광석 도감', '기증'], door: [12, 31] },
 ];
@@ -541,16 +541,16 @@ const INTRO = [
   '돈이 조금 모이면 광산 입구부터 고쳐요. 진짜 광산은 끝도 없이 깊거든요. 기력이 다 떨어지기 전엔 집에 가서 자요.',
 ];
 const CHIEF_TIPS = [
-  '가방이 무거우면 집 창고에 넣어 둬요. 창고 것은 마을 안이라면 어디서든 쓸 수 있어요. 마을 밖으로 가져가려면 다시 꺼내 가방에 담아야 하고요.',
+  '가방이 차면 집 창고에 넣어 둬요. 창고 물건은 마을 안에서만 쓸 수 있어요.',
   '반짝이는 틈이 보이면 그 벽을 파 봐요. 안쪽에 광석이 숨어 있거든요.',
   '사흘쯤 지나면 판 굴 둘레 벽에 광석이 조금씩 다시 생겨요. 숲 동굴도 광산도 그래요.',
   '바위 틈이 금빛으로 반짝이면 그 너머에 숨은 방이 있어요. 옛 광부들이 숨겨 둔 상자가 남아 있대요.',
   '광석은 줄기처럼 이어져 있어요. 하나를 찾으면 그 둘레를 이어서 캐 봐요. 쉬지 않고 캐면 더 잘 나오고요.',
-  '계단은 굴 깊숙한 곳에 있어요. 깊을수록 비싼 광석이 나와요.',
+  '바닥 구멍으로 한 층씩 내려갈수록 비싼 광석이 나와요.',
   '새벽에 내려간 층에선 가끔 월광석이 보인대요.',
   '옛 광부들이 깊은 곳에 일지를 남겼대요. 깊이 다섯쯤에서 처음 봤다는 얘기가 있어요.',
   '새벽까지 무리하면 다음 날 몸이 덜 풀릴 거예요.',
-  '기력이 바닥나면 쓰러져요. 그날 캔 것도 조금 잃어버리고요.',
+  '기력이 바닥나면 쓰러져요. 그러면 치료비가 들어요.',
 ];
 
 /* ===== 퀘스트 (차례대로 하나씩) ===== */
@@ -588,7 +588,7 @@ const QUESTS = [
   { id: 'sickle', text: '낫 만들기', need: 1, target: 'smithy', reward: 50, prog: () => (S.sickle ? 1 : 0) },   // 새 놀거리를 퀘스트로 잇기 (기획 69번)
   { id: 'deep10', text: '깊이 10 도달', need: 10, target: 'mine', reward: 200 },
   { id: 'gate', text: '성벽 문 고치기', target: 'gate' },
-  { id: 'hunt', text: '성 밖에서 사냥', need: 3, target: 'gate', reward: 150 },
+  { id: 'hunt', text: '성 밖 몬스터 토벌', need: 3, target: 'gate', reward: 150 },
   { id: 'stage3', text: '들판 토벌 3단계 깨기', need: 3, target: 'gate', reward: 200, prog: () => [0, 1, 2].filter(stageCleared).length },
   { id: 'mtn', text: '눈 덮인 산마을 가기', need: 1, target: 'gate', reward: 200 },
   { id: 'cart', text: '손수레 만들기', need: 1, target: 'smithy', reward: 150, prog: () => (S.cart || S.donkey ? 1 : 0) },
@@ -924,7 +924,7 @@ function faint() {
   S.loc = 'home';
   const fee = Math.min(FAINT_FEE_MAX, Math.floor(S.gold * FAINT_FEE)); S.gold -= fee;
   const sm = newDay('faint'); save(); renderHud();
-  openSheet(ico('ic_warn') + '쓰러짐', `<p>${S.day}일차 아침 ${PWR}${S.energy}/${S.max}</p><p class="dim">촌장</p><p>길에 쓰러져 있길래 집까지 데려왔어요. 가방은 그대로 챙겨 뒀어요.${fee ? ' 약값은 조금 받았어요.' : ''}</p>` + (fee ? `<p class="warn">${GOLD}-${fee}</p>` : '') + sm);
+  openSheet(ico('ic_warn') + '쓰러짐', `<p>${S.day}일차 아침 ${PWR}${S.energy}/${S.max}</p><p class="dim">촌장</p><p>길에 쓰러져 있길래 집까지 데려왔어요. 가방은 그대로 챙겨 뒀어요.${fee ? ' 치료비는 조금 받았어요.' : ''}</p>` + (fee ? `<p class="warn">${GOLD}-${fee}</p>` : '') + sm);
 }
 /* ===== 아이콘 (코드 도형). 24×24 판 위의 SVG 경로. 화면 글에는 ico(), 그림 위에는 emo() ===== */
 function gearPath() {
@@ -2813,7 +2813,7 @@ function showStats() {
     row(PWR, '타격 수', `${digCost('r')}`, canHard() ? `단단한 바위 ${digCost('h')}` : '단단한 바위 불가'),
     row(ico('ic_star'), '광석 2배 확률', pct(doubleChance(false)), parts),
     mg ? row(ico('ic_magnet'), '쇠붙이 2배 확률', pct(doubleChance(true)), '') : '',
-    row(ico('ic_check'), '연속 캐기', `최대 +${pct(COMBO_BONUS[5])}`, '2배 확률에 더함'),
+    row(ico('ic_check'), '연속 캐기', `최대 +${pct(COMBO_BONUS[5])}`, '2배 확률 +'),
     accEff('extra') ? row(ico('ic_plenty'), '캘 때마다 광석', `+${accEff('extra')}`, '') : '',
     row(ico('ic_plumb'), '내려갈 수 있는 깊이', maxFloor() > 900 ? '끝없음' : maxFloor(), ''),
     row(ico('ic_jar'), '등불', `${lightR().toFixed(1)}칸`, ''),
@@ -2901,7 +2901,7 @@ function burst(x, y, c1, c2, n) { for (let k = 0; k < n; k++) { const a = Math.r
 function pitchTent() {
   if (scene !== 'mine' || !(S.items.tent > 0)) return;
   const x = Math.round(hero.x), y = Math.round(hero.y), D = S.deep;
-  if (mT(x, y) !== 'f') { toast('여기는 못 침'); return; }
+  if (mT(x, y) !== 'f') { toast('천막 못 침'); return; }
   S.items.tent--; D.dug[dKey(D.L, x, y)] = 'c'; D.camps.push([D.L, x, y]); D.lastCamp = [D.L, x, y];
   SFX.stairs(); hideSheet(); toast(`${ico('ic_tent')}야영지`); save(); renderDock();
 }
@@ -4226,7 +4226,7 @@ function showTownObj(o) {
     openSheet(ico('ic_village') + '여관', roomHtml('inn', hots) + `<p>${T.greet}</p>` + (late ? '<p class="warn">새벽 취침</p>' : ''));
   } else if (o.id === 'tmarket') {
     const rows = ORE_ORDER.filter(k => have(k)).map(k => { const m = T.price[k] || 1, cls = m > 1.05 ? 'up' : m < .95 ? 'down' : ''; return `<div class="rowi"><span class="nm"><span class="ore ${k}"></span>${ORES[k].name} <small>×${have(k)}</small> <small class="${cls}">${GOLD}${townPrice(k)}${cls === 'up' ? ico('ic_up') : cls === 'down' ? ico('ic_down') : ''}</small></span><button class="btn small" data-a="tsell" data-o="${k}">${GOLD}${townPrice(k) * have(k)}</button></div>`; }).join('');
-    const buy = S.donkey || S.loc !== 'mtn' ? '' : `<div class="rows"><div class="rowi"><span class="nm">${ico('ic_donkey')}당나귀 수레 <small class="eff">길 기력 2할, 가방 +20칸</small></span><button class="btn small" data-a="donkey" ${S.gold >= DONKEY_GOLD ? '' : 'disabled'}>${GOLD}${DONKEY_GOLD}</button></div></div>`;
+    const buy = S.donkey || S.loc !== 'mtn' ? '' : `<div class="rows"><div class="rowi"><span class="nm">${ico('ic_donkey')}당나귀 수레 <small class="eff">길 기력 20%, 가방 +20칸</small></span><button class="btn small" data-a="donkey" ${S.gold >= DONKEY_GOLD ? '' : 'disabled'}>${GOLD}${DONKEY_GOLD}</button></div></div>`;
     const want = Object.entries(T.price).filter(([, m]) => m > 1.05).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k]) => `<span class="ore ${k}"></span>`).join('');
     // 살 것(당나귀 수레)이 있으면 떠돌이 상인처럼 구매와 판매 칸으로 나눔 (기획 88번)
     if (twTab === 'buy' && !buy) twTab = 'sell';
@@ -4428,7 +4428,7 @@ const RECIPES = [['compass', 'plumb', 'guide'], ['compass', 'flag', 'twin'], ['g
   ['boots', 'insole', 'trailboots'], ['gloves', 'magnet', 'minergloves'], ['clover', 'pouch', 'luckpouch'], ['charm', 'honey', 'sleepcharm'], ['explorer', 'glowdowse', 'star']];
 const COMBINE_GOLD = 100;
 // 쓰고 없어지는 것
-const TOOLS = { sickle: { n: '낫', ic: 'ic_sickle' }, cart: { n: '손수레', ic: 'ic_cart', d: '길 기력 6할, 가방 +10칸' } };
+const TOOLS = { sickle: { n: '낫', ic: 'ic_sickle' }, cart: { n: '손수레', ic: 'ic_cart', d: '길 기력 60%, 가방 +10칸' } };
 const ITEMS = {
   tea: { n: '따뜻한 차', ic: 'ic_d_tea', eat: 10 }, bread: { n: '빵', ic: 'ic_d_bread', eat: 15 }, skewer: { n: '꼬치구이', ic: 'ic_d_skewer', eat: 30 },
   soup: { n: '버섯 수프', ic: 'ic_d_soup', eat: 25 }, grill: { n: '생선 구이', ic: 'ic_d_grill', eat: 30 }, fry: { n: '감자 볶음', ic: 'ic_d_fry', eat: 35 },
@@ -4934,15 +4934,15 @@ function showMenu() {
 }
 /* ===== 시설 고치기: 값(돈과 재료)을 내면 고쳐지고, 그 시설의 퀘스트 차례가 와야 고칠 수 있음 ===== */
 const RESTORE = {
-  mine: { gold: 60, who: '촌장', line: '광산 입구가 다시 열렸어요. 여기부터가 진짜예요. 굴은 끝없이 이어지고, 바닥 구멍으로 한 층씩 내려갈 수 있어요. 깊이 내려갈수록 구역이 바뀌고 비싼 광석이 나와요. 등불 밖은 캄캄하니 반짝이는 틈을 따라가요. 이 추도 가져가요. 귀한 광맥 가까이에서 크게 흔들려요.', then: () => gainAcc('dowse') },
+  mine: { gold: 60, who: '촌장', line: '광산 입구가 다시 열렸어요. 굴은 끝없이 이어지고, 깊이 내려갈수록 비싼 광석이 나와요. 이 추도 가져가요. 귀한 광맥 가까이에서 크게 흔들려요.', then: () => gainAcc('dowse') },
   smithy: { gold: 500, who: '대장장이', line: '대장간을 고쳐 줘서 고마워요. 광석을 용광로에 넣고 자면 아침엔 주괴가 돼 있을 거예요. 주괴를 모아 오면 곡괭이도 새로 두드려 줄게요.' },
   bridge: { gold: 300, need: { wood: 20, ironBar: 2 }, who: '촌장', line: '다리가 이어졌네요. 이 낚싯대도 가져가요. 강에선 아침이랑 저녁에 잘 잡히고, 새벽엔 그때만 나오는 물고기가 있대요.', then: () => { S.rod = 1; } },
   field: { gold: 300, need: { wood: 8 }, who: '촌장', line: '밭이 다시 일궈졌네요. 씨앗은 떠돌이 상인이 팔아요. 아침이나 점심에 물을 주면 그날 밤 한 뼘씩 자라요.' },
   field2: { gold: 600, need: { wood: 20 }, who: '촌장', line: '밭이 두 배로 넓어졌네요. 이제 한 번에 더 많이 키울 수 있어요.' },
-  kitchen: { gold: 1000, need: { wood: 15, ironBar: 2 }, who: '식당 주인', line: '식당을 다시 열게 됐어요. 재료 두 가지를 골라 요리해 봐요. 처음 찾은 맛은 적어 둘게요. 점심이랑 저녁엔 마을 사람들이 부탁도 하러 와요.' },
+  kitchen: { gold: 1000, need: { wood: 15, ironBar: 2 }, who: '식당 주인', line: '식당을 다시 열게 됐어요. 재료 두 가지를 골라 요리해 봐요. 점심이랑 저녁엔 마을 사람들이 부탁도 하러 와요.' },
   jewel: { gold: 1500, need: { silverBar: 3, crystal: 2 }, who: '세공사', line: '세공소를 고쳐 줘서 고마워요. 원석을 가져오면 같이 깎아요. 결을 따라 정확히 두드릴수록 보석이 더 나와요. 귀한 원석일수록 까다롭고요.' },
   museum: { gold: 3000, need: { silverBar: 3, goldBar: 2, wood: 30 }, who: '학자', line: '박물관이 다시 문을 열었네요. 광산과 숲, 강, 성 밖에서 얻은 것을 종류마다 하나씩 기증해 줘요. 모일수록 이 마을이 왜 무너졌는지도 조금씩 보일 거예요.' },
-  gate: { gold: 2000, need: { ironBar: 5, wood: 20 }, who: '촌장', line: '성벽 문이 다시 열렸어요. 성 밖 들판엔 짐승이 다녀요. 낮엔 멧돼지 정도지만 저녁부터는 그림자 늑대가, 새벽엔 달빛 정령이 나와요. 좋은 곡괭이를 들고 가면 훨씬 수월할 거예요.' },
+  gate: { gold: 2000, need: { ironBar: 5, wood: 20 }, who: '촌장', line: '성벽 문이 다시 열렸어요. 성 밖 들판엔 몬스터가 다녀요. 점심엔 멧돼지, 저녁부터는 그림자 늑대, 새벽엔 달빛 정령이 나와요. 곡괭이가 좋을수록 수월해요.' },
   market: { gold: 800, need: { wood: 10 }, who: '시장 상인', line: '시장이 다시 열렸어요. 값은 날마다 바뀌어요. 많이 팔면 값이 떨어지니 나눠서 파는 게 좋아요. 내일 무엇이 오를지도 알려 줄게요.', then: () => rollMarket(true) },
 };
 const canRestore = id => { const i = QUESTS.findIndex(q => q.id === id); return i >= 0 && S.quest >= i; };
@@ -5742,7 +5742,7 @@ const boardHave = b => (b.kind === 'item' ? have(b.item) : b.kind === 'chest' ? 
 function boardHtml() {
   if (!boardOpen()) return '';
   const rows = todayBoard().list.map((b, i) => {
-    const what = b.kind === 'item' ? `<span class="ore ${b.item}"></span>${ORES[b.item].name}` : b.kind === 'chest' ? `${ico('ic_treasure')}오늘 보물 상자` : `${ico('ic_sword')}오늘 사냥`;
+    const what = b.kind === 'item' ? `<span class="ore ${b.item}"></span>${ORES[b.item].name}` : b.kind === 'chest' ? `${ico('ic_treasure')}오늘 보물 상자` : `${ico('ic_sword')}오늘 토벌`;
     const ok = !b.done && boardHave(b) >= b.n;
     return `<div class="rowi"><span class="nm">${what} <small>${Math.min(boardHave(b), b.n)}/${b.n}</small></span><button class="btn small ${ok ? 'primary' : ''}" data-a="board" data-n="${i}" ${ok ? '' : 'disabled'}>${b.done ? '끝' : GOLD + b.gold}</button></div>`;
   }).join('');
