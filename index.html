@@ -118,6 +118,7 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .room .hl{position:relative;display:inline-flex;align-items:center;gap:3px;margin-bottom:4px;padding:3px 9px 2px;border-radius:999px;background:rgba(43,26,18,.82);border:1.5px solid rgba(255,220,160,.45);color:#fff3dc;font-size:13px;line-height:1.2;white-space:nowrap;pointer-events:none}
 .room .hl small{font-size:11px;color:#f2c96a;display:inline-flex;align-items:center}.room .hl small .ore{width:14px;height:14px}.room .hl .ico{width:13px;height:13px;margin:0}
 .shards .ore.off{opacity:.25;filter:grayscale(1)}
+.reqbox{background:rgba(0,0,0,.18);border-radius:12px;padding:8px 12px;margin-top:8px}.reqbox .btns{margin-top:6px}
 .room .hl .dot{position:absolute;right:-8px;top:-9px;min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:var(--accent);color:var(--ink);font-style:normal;font-size:11px;display:grid;place-items:center;box-shadow:0 0 0 2px rgba(43,26,18,.8)}
 .room .potslot{position:absolute;top:22%;width:12%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;padding:0;display:grid;place-items:center;background:rgba(255,248,230,.85);border:3px solid #2b1a12;box-shadow:0 3px 0 rgba(0,0,0,.3)}
 .room .potslot.ps0{left:44%}.room .potslot.ps1{left:56%}
@@ -591,6 +592,8 @@ const QUESTS = [
   { id: 'stage3', text: '들판 토벌 3단계 깨기', need: 3, target: 'gate', reward: 200, prog: () => [0, 1, 2].filter(stageCleared).length },
   { id: 'mtn', text: '눈 덮인 산마을 가기', need: 1, target: 'gate', reward: 200 },
   { id: 'fixmtn', text: '얼어붙은 광산 녹이기', need: 1, target: 'gate', reward: 300, prog: () => (townFixed('mtn') ? 1 : 0) },   // 기획 101번 3단계
+  { id: 'mreq1', text: '산마을 여관에 장작 납품', need: 1, target: 'gate', reward: 300, prog: () => (reqDone('mreq1') ? 1 : 0) },   // 기획 105번
+  { id: 'mcave', text: '얼음 동굴 맨 아래 조사', need: 1, target: 'gate', reward: 800, prog: () => ((S.shards || {}).mtn ? 1 : 0) },
   { id: 'jewel', text: '세공소 고치기', target: 'jewel' },
   { id: 'cut', text: '보석 깎기', need: 1, target: 'jewel', reward: 100 },
   { id: 'sickle', text: '낫 만들기', need: 1, target: 'smithy', reward: 50, prog: () => (S.sickle ? 1 : 0) },   // 새 놀거리를 퀘스트로 잇기 (기획 69번)
@@ -601,16 +604,23 @@ const QUESTS = [
   { id: 'donate', text: '박물관에 기증', need: 10, target: 'museum', reward: 300 },
   { id: 'acc', text: '장신구 만들기', need: 1, target: 'smithy', reward: 200, prog: () => Object.values(S.acc.have).reduce((a, b) => a + b, 0) },
   { id: 'pick3', text: '은 곡괭이 만들기', need: 3, target: 'smithy', reward: 300 },
+  { id: 'mreq2', text: '산마을 갱도에 은 주괴 납품', need: 1, target: 'gate', reward: 500, prog: () => (reqDone('mreq2') ? 1 : 0) },   // 기획 105번
   { id: 'deep15', text: '깊이 15 도달', need: 15, target: 'mine', reward: 800 },
   { id: 'volcano', text: '화산 기슭 마을 가기', need: 1, target: 'gate', reward: 500 },
   { id: 'fixvolcano', text: '화산 용광로 다시 지피기', need: 1, target: 'gate', reward: 800, prog: () => (townFixed('volcano') ? 1 : 0) },
+  { id: 'vreq1', text: '화산 모루 다시 달구기', need: 1, target: 'gate', reward: 800, prog: () => (reqDone('vreq1') ? 1 : 0) },   // 기획 105번
+  { id: 'vcave', text: '용암 동굴 맨 아래 조사', need: 1, target: 'gate', reward: 1200, prog: () => ((S.shards || {}).volcano ? 1 : 0) },
   { id: 'lore', text: '옛 광부 일지 셋 모으기', need: 3, target: 'mine', reward: 1000 },
   { id: 'pick4', text: '금 곡괭이 만들기', need: 4, target: 'smithy', reward: 1000 },
   { id: 'path', text: '곡괭이 전직', need: 1, target: 'smithy', reward: 1500, prog: () => (S.path ? 1 : 0) },
   { id: 'port', text: '항구 마을 가기', need: 1, target: 'gate', reward: 800 },
   { id: 'fixport', text: '물에 잠긴 광산 퍼내기', need: 1, target: 'gate', reward: 1500, prog: () => (townFixed('port') ? 1 : 0) },
+  { id: 'preq1', text: '항구 배 다시 띄우기', need: 1, target: 'gate', reward: 1200, prog: () => (reqDone('preq1') ? 1 : 0) },   // 기획 105번
+  { id: 'pcave', text: '바닷가 동굴 맨 아래 조사', need: 1, target: 'gate', reward: 1500, prog: () => ((S.shards || {}).port ? 1 : 0) },
+  { id: 'preq2', text: '항구 등대 불 밝히기', need: 1, target: 'gate', reward: 1500, prog: () => (reqDone('preq2') ? 1 : 0) },   // 기획 105번
   { id: 'rail', text: '광차 철길 놓기', need: 1, target: 'gate', reward: 1000 },
   { id: 'gemcave', text: '보석 동굴 탐사', need: 1, target: 'gate', reward: 500, prog: () => (S.gemCave ? 1 : 0) },   // 기획 97번
+  { id: 'fshard', text: '신비한 숲 동굴 맨 아래 조사', need: 1, target: 'gate', reward: 2000, prog: () => ((S.shards || {}).forest ? 1 : 0) },
   { id: 'shards', text: '심장 조각 모으기', need: 4, target: 'gate', reward: 2000, prog: () => shardN() },
   { id: 'king', text: '왕 멧돼지 토벌', need: 1, target: 'gate', reward: 1500, prog: () => (stageCleared(4) ? 1 : 0) },
   { id: 'deep20', text: '깊이 20 도달', need: 20, target: 'mine', reward: 2000 },
@@ -4129,6 +4139,30 @@ function townFix() {
   S.townFix = S.townFix || {}; S.townFix[k] = S.day; SFX.fanfare(); questEvent();
   openSheet(F.who, `<p>${F.line}</p>`); save(); renderHud(); renderDock();
 }
+// 마을 의뢰 (기획 105번): 막마다 그 마을 여관에서 받는 납품 의뢰. 비용을 올리지 않고 할 거리를 늘려 막을 채움
+const TOWN_REQ = {
+  mreq1: { town: 'mtn', who: '산마을 반장', ask: '광산이 다시 열려서 여관 아궁이를 밤새 때야 해요. 장작이랑 석탄 좀 나눠 줄래요?', need: { wood: 20, coal: 15 }, max: 5,
+    line: '덕분에 다들 따뜻하게 자겠네요. 몸 녹이는 법을 알려 줄게요. 이제 조금 더 오래 버틸 거예요.' },
+  mreq2: { town: 'mtn', who: '산마을 반장', ask: '눈사태로 무너진 갱도 받침을 은으로 다시 세우려고요. 은 주괴가 있으면 좀 보태 줘요.', need: { silverBar: 5 }, acc: 'minergloves',
+    line: '든든하게 섰네요. 옛 반장님이 쓰던 장갑이에요. 화산 쪽으로 가면 이게 쓸모 있을 거예요.' },
+  vreq1: { town: 'volcano', who: '화산 대장장이', ask: '불은 붙었는데 모루가 식었어요. 금 주괴와 석탄으로 다시 달궈야 해요.', need: { goldBar: 3, coal: 20 }, max: 5,
+    line: '모루가 다시 울리네요. 이 열기를 나눠 줄게요. 곡괭이를 오래 휘둘러도 덜 지칠 거예요.' },
+  preq1: { town: 'port', who: '항구 광부', ask: '물에 잠겼던 배를 다시 띄우려고요. 나무랑 철 주괴, 진주 몇 알만 있으면 돼요.', need: { wood: 40, ironBar: 10, pearl: 5 }, acc: 'luckpouch',
+    line: '배가 떴어요. 바다에서 건진 주머니인데 행운이 깃들었대요. 가져가요.' },
+  preq2: { town: 'port', who: '항구 광부', ask: '등대 불이 약해서 밤배가 길을 잃어요. 맑은 수정 보석이랑 금 주괴로 렌즈를 갈아 줘요.', need: { crystalGem: 3, goldBar: 3 }, max: 5,
+    line: '등대가 다시 바다를 비춰요. 고마워요. 이제 고향 산의 심장만 남았네요.' },
+};
+const reqDone = id => !!(S.townReq || {})[id];
+const reqHere = () => { const q = questNow(); return q && TOWN_REQ[q.id] && TOWN_REQ[q.id].town === S.loc ? q.id : null; };
+function townReq() {
+  const id = reqHere(), Rq = TOWN_REQ[id]; if (!Rq || reqDone(id) || !hasAll(Rq.need)) return;
+  Object.entries(Rq.need).forEach(([k, n]) => take(k, n));
+  S.townReq = S.townReq || {}; S.townReq[id] = S.day;
+  if (Rq.max) { S.max += Rq.max; S.energy += Rq.max; } if (Rq.acc) gainAcc(Rq.acc);
+  SFX.fanfare(); questEvent(); save(); renderHud(); renderDock();
+  openSheet(Rq.who, `<p>${Rq.line}</p><div class="feat">${Rq.max ? `<span>${PWR}최대 기력 +${Rq.max}</span>` : ''}${Rq.acc ? `<span>${accIco(Rq.acc)}${ACC[Rq.acc].n}</span>` : ''}</div>`);
+}
+const reqBox = () => { const id = reqHere(); if (!id) return ''; const Rq = TOWN_REQ[id]; return `<div class="reqbox"><p class="dim">${Rq.who}</p><p>${Rq.ask}</p><div class="costline">${needHtml(Rq.need, 0)}</div><div class="btns"><button class="btn primary" data-a="treq"${hasAll(Rq.need) ? '' : ' disabled'}>납품</button></div></div>`; };
 // 심장 조각: 보석 동굴 넷의 맨 아래층 (기획 101번 3단계)
 const SHARD_AT = ['forest', 'mtn', 'volcano', 'port'];
 const shardN = () => SHARD_AT.filter(k => (S.shards || {})[k]).length;
@@ -4316,7 +4350,7 @@ function showTownObj(o) {
     const late = phaseIndex() === 3;
     // 여관 안 그림 (기획 84번): 침대(자기), 상자(창고). 창밖은 마을마다 다름
     const hots = [{ a: 'inn', box: [18, 160, 256, 332], name: '자기', sub: `${GOLD}50`, dis: S.gold < 50 }, { a: 'store', box: [446, 200, 618, 332], name: '창고' }];
-    openSheet(ico('ic_village') + '여관', roomHtml('inn', hots) + `<p>${T.greet}</p>` + (late ? '<p class="warn">새벽 취침</p>' : ''));
+    openSheet(ico('ic_village') + '여관', roomHtml('inn', hots) + (reqHere() ? reqBox() : `<p>${T.greet}</p>`) + (late ? '<p class="warn">새벽 취침</p>' : ''));
   } else if (o.id === 'tmarket') {
     const rows = ORE_ORDER.filter(k => have(k)).map(k => { const m = T.price[k] || 1, cls = m > 1.05 ? 'up' : m < .95 ? 'down' : ''; return `<div class="rowi"><span class="nm"><span class="ore ${k}"></span>${ORES[k].name} <small>×${have(k)}</small> <small class="${cls}">${GOLD}${townPrice(k)}${cls === 'up' ? ico('ic_up') : cls === 'down' ? ico('ic_down') : ''}</small></span><button class="btn small" data-a="tsell" data-o="${k}">${GOLD}${townPrice(k) * have(k)}</button></div>`; }).join('');
     const buy = `<div class="rows cards">${S.donkey || S.loc !== 'mtn' ? '' : `<div class="rowi"><span class="nm">${ico('ic_donkey')}당나귀 수레 <small class="eff">길 기력 20%, 가방 +20칸</small></span><button class="btn small" data-a="donkey" ${S.gold >= DONKEY_GOLD ? '' : 'disabled'}>${GOLD}${DONKEY_GOLD}</button></div>`}${gemRow()}</div>`;
@@ -4375,6 +4409,12 @@ const tT = (x, y) => {
   return 's';
 };
 const townBlocked = (x, y) => { const t = tT(x, y); return t === 't' || t === 'r' || t === 'b' || t === 'o' || t === 'w'; };
+function townGo(o) {   // 그 물체 문 앞까지 걸어가서 창을 엶
+  const dr = townDoor(o), path = bfs(Math.round(hero.x), Math.round(hero.y), (a, b) => a === dr[0] && b === dr[1]);
+  mark(o.gx, o.gy, '233,176,79', o.w, o.d);
+  if (path && !path.length) { showTownObj(o); return; }
+  if (path) { hero.path = path; hero.target = o; follow = true; }
+}
 function townTap(px, py) {
   if (!sheet.hidden) hideSheet();
   const [x, y] = screenToWorld(px, py);
@@ -5974,7 +6014,7 @@ document.addEventListener('input', e => { if (e.target.dataset && e.target.datas
 document.addEventListener('change', e => { if (e.target.dataset && (e.target.dataset.vol === 'sfx' || e.target.dataset.vol === 'master')) SFX.coin(); });
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || b.disabled) return; act(b); });
 /* 확정 (기획 66번): 돈이나 물건이 빠지는 단추는 한 번 더 묻고 확정. 확정 창엔 무엇인지와 값만 */
-const CONFIRM = new Set(['gbuy', 'tfix', 'sleep', 'campSleep', 'kcookSel', 'kcook', 'board', 'donate', 'travel', 'walk', 'restore', 'home', 'buy', 'mbuy', 'nbuy', 'nsell', 'pathReset', 'edge', 'smelt', 'donate', 'craft', 'combine', 'cut', 'donkey', 'fix', 'rail', 'kreq', 'inn', 'sellAll', 'forgeGo', 'calmHeart']);
+const CONFIRM = new Set(['treq', 'gbuy', 'tfix', 'sleep', 'campSleep', 'kcookSel', 'kcook', 'board', 'donate', 'travel', 'walk', 'restore', 'home', 'buy', 'mbuy', 'nbuy', 'nsell', 'pathReset', 'edge', 'smelt', 'donate', 'craft', 'combine', 'cut', 'donkey', 'fix', 'rail', 'kreq', 'inn', 'sellAll', 'forgeGo', 'calmHeart']);
 let autoOk = false, cfPend = null;   // autoOk: 시험용 (확정을 건너뜀)
 function askConfirm(b) {
   cfPend = { html: sheet.innerHTML, closable: sheetClosable, a: b.dataset.a, o: b.dataset.o, n: b.dataset.n };
@@ -6019,6 +6059,7 @@ function act(b) {
   else if (a === 'edge') edgeUp();
   else if (a === 'tfix') townFix();
   else if (a === 'gbuy') gemBuy();
+  else if (a === 'treq') townReq();
   else if (a === 'fsel') forgeSelect(b.dataset.k, b.dataset.o);
   else if (a === 'calmHeart') calmHeart();
   else if (a === 'ending') showEnding(n);
@@ -6087,6 +6128,9 @@ function act(b) {
     let led = false;
     if (q && scene === 'forest' && q.id === 'cave') { const i = S.forest.t.indexOf('v'); if (i >= 0) { const x = i % FW, y = (i / FW) | 0; mark(x, y, '233,176,79'); forestTapCell(x, y); led = true; } }
     if (q && scene === 'mine' && q.target === 'mine' && /^deep/.test(q.id) && S.deep && S.deep.L > 0) { let h = null, bd = 1e9; const hx = Math.round(hero.x), hy = Math.round(hero.y); for (let y = hy - 30; y <= hy + 30; y++) for (let x = hx - 30; x <= hx + 30; x++) { const d = Math.abs(x - hx) + Math.abs(y - hy); if (d < bd && mT(x, y) === 'd' && seenGet(x, y)) { bd = d; h = [x, y]; } } if (h) { mark(h[0], h[1], '233,176,79'); mineTapCell(h[0], h[1]); led = true; } }   // 본 구멍 가운데 가장 가까운 것
+    if (q && scene === 'town' && !led) {   // 다른 마을 (기획 105번): 그 마을 의뢰는 여관, 사건은 그 시설, 조사는 보석 동굴로 걸어감
+      const cave = { mcave: 'mtn', vcave: 'volcano', pcave: 'port' }[q.id], o = TOWN_REQ[q.id] && TOWN_REQ[q.id].town === S.loc ? TOWN_OBJ[0] : q.id === 'fix' + S.loc && TOWN_FIX[S.loc] ? townObj(TOWN_FIX[S.loc].obj) : cave === S.loc ? townObj('tcave') : null;
+      if (o) { townGo(o); led = true; } }
     if (q && scene !== 'village' && !led) { const o = OBJ.find(v => v.id === q.target); toast(`${ico('ic_quest')}${o ? o.name : q.text}`); }
     if (q && scene === 'village' && !cam.to) { const o = OBJ.find(v => v.id === q.target); mark(o.gx, o.gy, '233,176,79', o.w, o.d); goTo(o); } }
   else if (a === 'mute') { S.mute = !S.mute; save(); setVolumes(); showMenu(); }

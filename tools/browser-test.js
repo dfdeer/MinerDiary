@@ -794,11 +794,21 @@ const shot = process.argv[2];
   await tclick(9, 12, '#sheet [data-a="tfix"]');
   ok(await page.locator('#sheet [data-a="tfix"]').isDisabled() && (await page.textContent('#sheet h2')).includes('얼어붙은 광산') && await page.locator('#sheet [data-a="townmine"]').count() === 0, '산마을 광산은 얼어붙어 있어 석탄 없이는 못 녹임');
   await page.evaluate(() => { S.carry.coal = 10; S.gold += 300; showTownFix(); });
-  const gFx = (await st()).gold, rwFx = await page.evaluate(() => { const i = id => QUESTS.findIndex(q => q.id === id); return QUESTS.slice(i('fixmtn'), i('cart')).reduce((a, q) => a + (q.reward || 0), 0); });
+  const gFx = (await st()).gold, rwFx = await page.evaluate(() => { const i = id => QUESTS.findIndex(q => q.id === id); return QUESTS[i('fixmtn')].reward; });
   await page.click('#sheet [data-a="tfix"]');
   s = await st();
-  ok(s.townFix && s.townFix.mtn && !s.carry.coal && s.gold === gFx - 300 + rwFx && (await page.textContent('#sheet')).includes('화산 마을 대장장이') && (await quest()).includes('손수레'), '석탄 10과 🪙300으로 광산을 녹이면 반장이 화산 마을 실마리를 주고, 이미 한 세공소, 보석 깎기, 낫, 깊이 10은 저절로 넘어가 다음 퀘스트 「손수레 만들기」');
+  ok(s.townFix && s.townFix.mtn && !s.carry.coal && s.gold === gFx - 300 + rwFx && (await page.textContent('#sheet')).includes('화산 마을 대장장이') && (await quest()).includes('장작'), '석탄 10과 🪙300으로 광산을 녹이면 반장이 화산 마을 실마리를 주고 다음 퀘스트 「산마을 여관에 장작 납품」');
   await page.click('#sheet [data-a="close"]');
+  // 마을 의뢰 (기획 105번): 다른 마을에서 퀘스트 막대를 누르면 여관으로 걸어가고, 여관에서 납품하면 보상
+  await page.click('[data-a="quest"]');
+  await page.waitForSelector('#sheet [data-a="treq"]', { timeout: 15000 });
+  ok(await page.locator('#sheet [data-a="treq"]').isDisabled() && (await page.textContent('#sheet')).includes('산마을 반장'), '다른 마을에서 퀘스트 막대를 누르면 여관으로 걸어가 의뢰가 보이고, 재료가 모자라면 못 냄');
+  const rq0 = await page.evaluate(() => { S.carry.wood = (S.carry.wood || 0) + 20; S.carry.coal = (S.carry.coal || 0) + 15; showTownObj(TOWN_OBJ[0]); return S.max; });
+  await page.click('#sheet [data-a="treq"]');
+  s = await st();
+  ok(s.townReq && s.townReq.mreq1 && s.max === rq0 + 5 && (await quest()).includes('얼음 동굴'), '장작과 석탄을 내면 최대 기력 +5, 다음 퀘스트 「얼음 동굴 맨 아래 조사」');
+  await page.evaluate(() => { closeSheet(); S.shards = { ...(S.shards || {}), mtn: S.day }; questEvent(); });
+  ok((await quest()).includes('손수레'), '얼음 동굴 맨 아래 조각을 주우면, 이미 한 세공소, 보석 깎기, 낫, 깊이 10은 저절로 넘어가 다음 퀘스트 「손수레 만들기」');
   await tclick(9, 12, '#sheet [data-a="townmine"]');
   await page.click('#sheet [data-a="townmine"]');
   await page.waitForFunction(() => window.MinerDiary.scene() === 'mine', null, { timeout: 5000 });
@@ -1013,7 +1023,7 @@ const shot = process.argv[2];
   // 13-2c. 큰 이야기 (기획 79번): 일지 다섯, 깊이 30의 산의 심장, 바치면 엔딩과 광장 축제 등불
   {
     ok(await page.evaluate(() => LORE_N === 5 && !!LORE[18] && !!LORE[24]), '옛 광부 일지는 다섯 (깊이 5, 8, 12, 18, 24)');
-    const hz = await page.evaluate(() => { closeSheet(); S.energy = S.max; S.minE = S.dayStart = S.max; startDeep(30, 0, 1); const h = S.deep.heart; startDeep(30, h[0], h[1] + 1); for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) seenSet(h[0] + dx, h[1] + dy); return h; });
+    const hz = await page.evaluate(() => { closeSheet(); S.shards = {}; S.energy = S.max; S.minE = S.dayStart = S.max; startDeep(30, 0, 1); const h = S.deep.heart; startDeep(30, h[0], h[1] + 1); for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) seenSet(h[0] + dx, h[1] + dy); return h; });
     ok((await cell(hz[0], hz[1])).t === 'Q', '깊이 30에 처음 가면 가까이에 산의 심장 방이 생김');
     await tap(hz[0], hz[1]);
     await page.waitForSelector('#sheet h2:has-text("산의 심장")', { timeout: 5000 });
