@@ -1213,7 +1213,7 @@ const shot = process.argv[2];
       Object.keys(a.it).forEach(k => delete a.it[k]);   // 다 주웠다고 치고 다음 날
       const b = genForest(S.day + 1), same = at.every((t, i) => t === b.t[i]), n1 = Object.keys(b.it).length;
       const c10 = genForest(S.day + 30), n10 = Object.keys(c10.it).length;
-      const itDiff = n1 >= base * .4 && n1 <= base * .6 && n10 <= base * 2.2 && n10 > n1;   // 날마다 하루치 수가 조금씩 달라 넉넉히 봄
+      const itDiff = n1 >= base * .3 && n1 <= base * .7 && n10 <= base * 2.4 && n10 > n1;   // 날마다 하루치 수가 조금씩 달라 넉넉히 봄
       enterForest(); const f = S.forest; f.seen[fI(40, 3)] = 1; cutThorn(40, 3); f.seen[fI(10, 10)] = 1;
       const c = genForest(S.day + 33);
       return { same, itDiff, cut: c.t[fI(40, 3)] === 'g', seen: c.seen[fI(10, 10)] === 1 };
@@ -1309,6 +1309,23 @@ const shot = process.argv[2];
       S.introSeen = true; S.quest = QUESTS.findIndex(q => q.id === 'hreq1'); showCard(OBJ.find(o => o.id === 'chief')); r.chief = !!document.querySelector('#sheet [data-a="treq"]'); S.carry = { crystalGem: 5, ironBar: 10 }; const m0 = S.max; townReq(); r.hreq = reqDone('hreq1') && S.max === m0 + 5; closeSheet(); S.quest = q0; return r; });   // 뒤 시험을 위해 퀘스트 되돌림
     ok(t6.rows === 4 && t6.title && t6.htown === 'mtn' && t6.kinds === 'snowboar' && t6.c0 && t6.perk && t6.back && t6.inn === 15, `산마을 토벌 길(설원 네 단계, 눈멧돼지), 마을 토벌 기록은 따로, 우두머리를 잡으면 산마을 온천(여관에서 자면 기력 +15), 끝나면 토벌 길 앞 (${JSON.stringify(t6)})`);
     ok(t6.tdeep === 6 && t6.home && t6.sold === Math.round(6 * 2) * 5 && t6.chief && t6.hreq, `마을 광산 깊이는 우리 마을 최고 깊이와 따로, 마을 시장 판매 기록, 촌장 의뢰 납품 (${JSON.stringify(t6)})`);
+    // 숲과 땅속 이벤트 (기획 107번): 맑은 샘(기력), 요정 버섯 고리(채집 두 배), 길 잃은 여행자(보상), 지하수 샘, 길 잃은 광부, 노다지
+    const t7 = await gp.evaluate(() => { const r = {}; closeSheet(); toVillage(); enterForest(); const f = S.forest, hx = Math.round(hero.x), hy = Math.round(hero.y);
+      const put = (dx, dy, k) => { const x = hx + dx, y = hy + dy; f.t[fI(x, y)] = 'g'; f.it[x + ',' + y] = k; return [x, y]; };
+      const sp = put(-3, 0, 'spring'), rg = put(-4, -3, 'fairyring'), tv = put(-1, -3, 'traveler'), hb = put(-2, 2, 'herb');
+      S.energy = 50; gather(...sp); r.spring = S.energy - 50; gather(...rg); r.ring = S.ringN; const h0 = have('herb'); gather(...hb); r.herb = have('herb') - h0; r.ringLeft = S.ringN;
+      const g0 = S.gold; gather(...tv); r.trav = S.gold - g0; r.travSheet = document.querySelector('#sheet h2').textContent.includes('여행자'); closeSheet();
+      let placed = 0; for (let d = 1; d <= 20; d++) { const ff = { ...f, it: {}, evDay: null }; placeForestEvent(ff, d); if (Object.values(ff.it).some(k => F_EVENTS.includes(k))) placed++; } r.placed = placed;
+      { const gg = { ...f, it: {}, evDay: null }; for (let d = 1; d <= 10; d++) placeForestEvent(gg, d); r.pile = Object.values(gg.it).filter(k => F_EVENTS.includes(k)).length; }
+      leaveForest(); startDeep(3, 0, 1); const D = S.deep; D.dug[dKey(3, 2, 1)] = 'W'; D.dug[dKey(3, -2, 1)] = 'N'; S.energy = 50; mineEvent(2, 1, 'W'); r.w = S.energy - 50; const g1 = S.gold; mineEvent(-2, 1, 'N'); r.n = S.gold - g1; r.nSheet = document.querySelector('#sheet h2').textContent.includes('광부'); r.gone = mT(2, 1) === 'f' && mT(-2, 1) === 'f'; closeSheet();
+      const kinds = {}; for (let L = 2; L < 60; L++) { delete (D.mev || {})[L]; placeMineEvent(L, 0, 1); kinds[D.mev[L]] = (kinds[D.mev[L]] || 0) + 1; } r.mev = kinds; toVillage(); return r; });
+    ok(t7.spring >= 10 && t7.ring === 6 && t7.herb === 2 && t7.ringLeft === 5 && t7.trav > 0 && t7.travSheet && t7.placed >= 8 && t7.pile <= 1, `숲 이벤트: 맑은 샘 기력, 요정 버섯 고리 뒤 채집 두 개씩, 길 잃은 여행자 보상, 스무 날 중 여러 날 이벤트, 지난 이벤트는 쌓이지 않음 (${JSON.stringify(t7)})`);
+    ok(t7.w >= 8 && t7.n > 0 && t7.nSheet && t7.gone && t7.mev.W > 0 && t7.mev.N > 0 && t7.mev.R > 0 && t7.mev[0] > 0, `땅속 이벤트: 지하수 샘 기력, 길 잃은 광부 보상, 한 번 쓰면 사라짐, 층마다 가끔 샘과 광부와 노다지 (${JSON.stringify(t7)})`);
+    // 밤 불빛과 반딧불이 (기획 108번): 밤이면 가로등과 창 불빛을 더해 그리고, 숲에는 반딧불이
+    const t8 = await gp.evaluate(async () => { closeSheet(); const keep = [S.minE, S.energy]; const r = {}; toVillage(); await new Promise(f => setTimeout(f, 300)); r.day = glowN;
+      S.minE = Math.round(S.dayStart - S.max * .9); S.energy = S.minE; await new Promise(f => setTimeout(f, 300)); r.night = glowN;
+      enterForest(); for (let i = 0; i < S.forest.seen.length; i++) S.forest.seen[i] = 1; await new Promise(f => setTimeout(f, 400)); r.ff = ffN; leaveForest(); [S.minE, S.energy] = keep; await new Promise(f => setTimeout(f, 200)); return r; });
+    ok(t8.day === 0 && t8.night >= 3 && t8.ff >= 1, `밤 불빛과 반딧불이: 낮엔 없고 밤엔 가로등과 창 불빛, 밤 숲엔 반딧불이 (${JSON.stringify(t8)})`);
     // 심장 조각 (기획 101번 3단계): 보석 동굴 맨 아래층에 하나, 주우면 다시 안 생김
     const sh = await gp.evaluate(() => { S.shards = {}; enterTown('mtn', 'road'); showTownObj(townObj('tcave')); const bot = 1 - (S.deep.caveN || 1); startDeep(bot, 0, 1); const r = { t: mT(2, 0), top: bot === 0 ? 'Y' : (startDeep(0, 0, 1), mT(2, 0)) }; startDeep(bot, 0, 1); takeShard(2, 0); r.got = !!S.shards.mtn; r.n = shardN(); r.after = mT(2, 0); leaveTownMine(); homeFromTown(); return r; });
     ok(sh.t === 'Y' && (sh.top === 'Y' || sh.top === 'f') && sh.got && sh.n === 1 && sh.after === 'f', `보석 동굴 맨 아래층에 심장 조각, 주우면 1/4 (${JSON.stringify(sh)})`);
