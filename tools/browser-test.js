@@ -808,7 +808,13 @@ const shot = process.argv[2];
   s = await st();
   ok(s.townReq && s.townReq.mreq1 && s.max === rq0 + 5 && (await quest()).includes('얼음 동굴'), '장작과 석탄을 내면 최대 기력 +5, 다음 퀘스트 「얼음 동굴 맨 아래 조사」');
   await page.evaluate(() => { closeSheet(); S.shards = { ...(S.shards || {}), mtn: S.day }; questEvent(); });
-  ok((await quest()).includes('손수레'), '얼음 동굴 맨 아래 조각을 주우면, 이미 한 세공소, 보석 깎기, 낫, 깊이 10은 저절로 넘어가 다음 퀘스트 「손수레 만들기」');
+  ok((await quest()).includes('설원 토벌'), '얼음 동굴 맨 아래 조각을 주우면 다음 퀘스트 「설원 토벌 2단계 깨기」 (기획 106번)');
+  await page.evaluate(() => { S.huntClear = { ...(S.huntClear || {}), mtn: { 0: 1, 1: 1 } }; questEvent(); });
+  ok((await quest()).includes('산 광산 깊이'), '설원 2단계 다음 「산 광산 깊이 5 도달」');
+  await page.evaluate(() => { S.townDeepest = { mtn: 5 }; questEvent(); });
+  ok((await quest()).includes('산마을 시장'), '산 광산 깊이 5 다음 「산마을 시장에서 팔기」');
+  await page.evaluate(() => { S.townSoldBy = { mtn: 1500 }; questEvent(); });
+  ok((await quest()).includes('손수레'), '산마을 시장 판매까지 하면, 이미 한 세공소, 보석 깎기, 낫, 깊이 10은 저절로 넘어가 다음 퀘스트 「손수레 만들기」');
   await tclick(9, 12, '#sheet [data-a="townmine"]');
   await page.click('#sheet [data-a="townmine"]');
   await page.waitForFunction(() => window.MinerDiary.scene() === 'mine', null, { timeout: 5000 });
@@ -1293,6 +1299,16 @@ const shot = process.argv[2];
     // 그림 (기획 102번): 보석 동굴 안은 마을마다 다른 바위 빛깔, 길 바위 이름표는 길 바위 파워, 다른 마을 건물은 우리 마을 건물 그림
     const ar = await gp.evaluate(() => { const r = {}; for (const t of ['mtn', 'volcano', 'port']) { enterTown(t, 'cave'); showTownObj(townObj('tcave')); r[t] = zoneLook(0, 0, 0).n; leaveTownMine(); } homeFromTown(); r.lk = (() => { const s0 = scene; scene = 'town'; S.loc = 'volcano'; const v = placeLook(); scene = s0; S.loc = 'home'; return v; })(); return r; });
     ok(ar.mtn === '얼음 동굴' && ar.volcano === '용암 동굴' && ar.port === '바닷가 동굴' && ar.lk === 'volcano', `보석 동굴 안은 얼음, 용암, 바닷가로 다르게 그림 (${JSON.stringify(ar)})`);
+    // 막마다 할 거리 (기획 106번): 마을 토벌 길과 우두머리 혜택, 마을 광산 깊이는 따로, 마을 판매 기록, 촌장 의뢰
+    const t6 = await gp.evaluate(() => { const r = {}, q0 = S.quest; S.townFix = { mtn: 1, volcano: 1, port: 1 }; S.perks = {}; S.huntClear = {}; enterTown('mtn', 'hunt'); showTownObj(townObj('thunt')); r.rows = document.querySelectorAll('#sheet [data-a="stage"]').length; r.title = document.querySelector('#sheet h2').textContent.includes('설원');
+      closeSheet(); enterHunt(0); r.htown = S.hunt.town; r.kinds = [...new Set(S.hunt.mons.map(m => m.kind))].join(); stageClear(0); r.c0 = stageCleared(0, 'mtn') && !stageCleared(0); closeSheet(); S.hunt.stage = 3; stageClear(3); r.perk = perkOn('mtn') && document.querySelector('#sheet').textContent.includes('산마을 온천'); closeSheet(); leaveHunt();
+      const dr = townDoor(townObj('thunt')); r.back = window.MinerDiary.scene() === 'town' && Math.round(hero.x) === dr[0] && Math.round(hero.y) === dr[1];
+      S.gold = 5000; innSleep(); closeSheet(); S.perks = {}; innSleep(); const e1 = S.energy; closeSheet(); S.perks = { mtn: 1 }; innSleep(); r.inn = S.energy - e1; closeSheet();
+      const d0 = S.deepest; enterTownMine(); startDeep(6, 0, 1); r.tdeep = (S.townDeepest || {}).mtn; r.home = S.deepest === d0; leaveTownMine();
+      S.carry = { coal: 5 }; townSell('coal'); r.sold = (S.townSoldBy || {}).mtn; closeSheet(); homeFromTown();
+      S.introSeen = true; S.quest = QUESTS.findIndex(q => q.id === 'hreq1'); showCard(OBJ.find(o => o.id === 'chief')); r.chief = !!document.querySelector('#sheet [data-a="treq"]'); S.carry = { crystalGem: 5, ironBar: 10 }; const m0 = S.max; townReq(); r.hreq = reqDone('hreq1') && S.max === m0 + 5; closeSheet(); S.quest = q0; return r; });   // 뒤 시험을 위해 퀘스트 되돌림
+    ok(t6.rows === 4 && t6.title && t6.htown === 'mtn' && t6.kinds === 'snowboar' && t6.c0 && t6.perk && t6.back && t6.inn === 15, `산마을 토벌 길(설원 네 단계, 눈멧돼지), 마을 토벌 기록은 따로, 우두머리를 잡으면 산마을 온천(여관에서 자면 기력 +15), 끝나면 토벌 길 앞 (${JSON.stringify(t6)})`);
+    ok(t6.tdeep === 6 && t6.home && t6.sold === Math.round(6 * 2) * 5 && t6.chief && t6.hreq, `마을 광산 깊이는 우리 마을 최고 깊이와 따로, 마을 시장 판매 기록, 촌장 의뢰 납품 (${JSON.stringify(t6)})`);
     // 심장 조각 (기획 101번 3단계): 보석 동굴 맨 아래층에 하나, 주우면 다시 안 생김
     const sh = await gp.evaluate(() => { S.shards = {}; enterTown('mtn', 'road'); showTownObj(townObj('tcave')); const bot = 1 - (S.deep.caveN || 1); startDeep(bot, 0, 1); const r = { t: mT(2, 0), top: bot === 0 ? 'Y' : (startDeep(0, 0, 1), mT(2, 0)) }; startDeep(bot, 0, 1); takeShard(2, 0); r.got = !!S.shards.mtn; r.n = shardN(); r.after = mT(2, 0); leaveTownMine(); homeFromTown(); return r; });
     ok(sh.t === 'Y' && (sh.top === 'Y' || sh.top === 'f') && sh.got && sh.n === 1 && sh.after === 'f', `보석 동굴 맨 아래층에 심장 조각, 주우면 1/4 (${JSON.stringify(sh)})`);
