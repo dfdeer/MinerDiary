@@ -84,6 +84,7 @@ function brain() {
     if (order.length) smelt(BAR_ORE[order[0]]);
   };
   const cutNeeded = () => { if (!S.restored.includes('jewel')) return; const { tot } = wants(); Object.entries(GEM_RAW).forEach(([g, raw]) => { while ((tot[g] || 0) > have(g) && have(raw) > 0 && S.gold >= CUT_GOLD) { take(raw, 1); S.gold -= CUT_GOLD; give(g, R() < .5 ? 2 : 1); S.cutN = (S.cutN || 0) + 1; questEvent('cut'); } }); };
+  const farmFood = () => { if (!S.restored.includes('field')) return; W.farm = W.farm || 0; if (S.day - W.farm >= 4) { W.farm = S.day; S.gold -= Math.min(S.gold, 150); give('potato', 6); give('berry', 4); } };   // 밭 어림: 나흘마다 감자와 딸기 (씨앗 값)
   const tryProgress = () => {   // 할 수 있는 성장은 다 함
     let did = true, guard = 0;
     while (did && guard++ < 40) {
@@ -138,13 +139,17 @@ function brain() {
       while (c.left > 0 && hasE(10 + (k === 'forest' ? 0 : travelCost(k)))) { if (!digOne({ kind: 'gcave', k, rich, floor: f })) break; c.left--; } if (f === floors - 1) { S.shards = S.shards || {}; if (!S.shards[k]) { S.shards[k] = S.day; log(`심장 조각 (${k})`); questEvent(); } } }
     W.gemTrips++; if (k !== 'forest') use(Math.min(travelCost(k), S.energy - 1)); return true;
   };
+  // 마을 토벌 (기획 106번): 단계마다 몬스터 체력 합 ÷ 공격만큼 휘두름 (한 번에 기력 1), 맞는 몫 30%, 걷기 6. 너무 길면(기력 70 넘게) 아직 못 함
+  const huntStage = (k, n) => { const st = STAGES[k].list[n]; const hpSum = st.mons.reduce((a, m) => a + MONS[m].hp * (MONS[m].base === 'king' ? 1.4 : 1), 0), cost = Math.ceil(hpSum / Math.max(1, power()) * 1.3) + 6; if (cost > 70 || !hasE(cost + travelCost(k) * 2 + 5)) return false; if (!use(travelCost(k) * 2 + cost)) return false;
+    S.huntClear = S.huntClear || {}; const C = S.huntClear[k] || (S.huntClear[k] = {}); if (!C[n]) { C[n] = 1; S.gold += st.reward.gold || 0; Object.entries(st.reward.items || {}).forEach(([o, v]) => give(o, v)); if (st.perk) { S.perks = S.perks || {}; S.perks[st.perk] = S.day; log(`혜택 ${st.perk}`); } } questEvent(); return true; };
+  const townDeeper = (k, need) => { S.townDeepest = S.townDeepest || {}; let L = S.townDeepest[k] || 0; if (!use(travelCost(k) * 2)) return false; while (L < need && hasE(WALK.floor + 3 * hitsAt(L + 1, k) + 6)) { use(WALK.floor + 3 * hitsAt(L + 1, k)); L++; } S.townDeepest[k] = L; questEvent(); return true; };
   // 곁가지 퀘스트 어림
   const SIDE = { chief: 0, cave: 1, enter: 1, chest: 6, fish: 6, cook: 3, request: 3, board: 4, hunt: 6, stage3: 30, night: 2, donate: 3, acc: 0, king: 15, cut: 0 };
   const day = () => {
     const d0 = S.day; let guard = 0;
     hideSheet && hideSheet();
     while (S.day === d0 && guard++ < 60) {
-      tryProgress(); smeltNeeded(); cutNeeded();
+      tryProgress(); smeltNeeded(); cutNeeded(); farmFood();
       const Q = q(); const id = Q && Q.id;
       if (!Q) break;
       if (id === 'sleep') { break; }
@@ -160,6 +165,10 @@ function brain() {
       else if (id === 'shards') { const k = SHARD_AT.find(k => !(S.shards || {})[k] && (k === 'forest' ? pickPower() >= F_ZONES[3].need : (S.visited || {})[k])); if (k && hasE(40)) { if (caveTrip(k)) continue; } }
       else if (id === 'heart') { if (S.deepest >= HEART_L) { if (!force('heart', 6)) break; continue; } }
       else if (id === 'calm') { if (shardN() >= 4 && S.deepest >= HEART_L) { S.heartCalm = S.day; questEvent('calm'); log('산의 심장 달램'); continue; } }
+      else if ({ mhunt: 1, mboss: 1, vhunt: 1, vboss: 1, phunt: 1, pboss: 1 }[id]) { const k = { m: 'mtn', v: 'volcano', p: 'port' }[id[0]], last = id.endsWith('boss') ? 3 : 1; const n = [0, 1, 2, 3].find(i => i <= last && !((S.huntClear || {})[k] || {})[i]); if (n !== undefined && huntStage(k, n)) continue; }
+      else if ({ mdeep: 1, vdeep: 1, pdeep: 1 }[id]) { const k = { m: 'mtn', v: 'volcano', p: 'port' }[id[0]]; if (hasE(30) && townDeeper(k, Q.need)) continue; }
+      else if (id === 'donate20') { if (!force('donate20', 6)) break; continue; }
+      else if (id === 'mtrade' || id === 'ptrade' || id === 'vtrade') { const k = { mtrade: 'mtn', vtrade: 'volcano', ptrade: 'port' }[id]; if (hasE(travelCost(k) + 30)) { const n0 = goMine({ kind: 'town', k, L: 1 }); S.loc = k; const kp = keep(); let g = 0; ORE_ORDER.forEach(o => { const n = have(o) - (kp[o] || 0); if (n > 0 && !o.endsWith('Seed')) { g += townPrice(o) * n; take(o, n); } }); S.loc = 'home'; S.gold += g; S.townSoldBy = S.townSoldBy || {}; S.townSoldBy[k] = (S.townSoldBy[k] || 0) + g; questEvent(); if (n0) continue; } }
       else if (SIDE[id] !== undefined) { if (!force(id, SIDE[id])) break; continue; }
       // 일: 모자란 것을 캐거나 돈 벌기
       let { raw, gold } = rawNeed(true); if (!Object.keys(raw).length) raw = rawNeed().raw;   // 지금 퀘스트 재료가 먼저
@@ -176,6 +185,8 @@ function brain() {
         }
         if (hasE(40) && caveTrip(k)) { tryProgress(); continue; }
       }
+      if (lack.includes('meat') && hasE(20)) { use(15); give('meat', 4); continue; }   // 성 밖 들판 사냥 어림 (멧돼지 고기)
+      if (lack.some(k => ['potato', 'berry'].includes(k))) { farmFood(); }
       if (lack.some(k => ['wood', 'fiber', 'oldwood', 'herb', 'mush'].includes(k)) && hasE(15)) { gatherForest(10); if (lack.includes('oldwood')) give('oldwood', 3); continue; }
       const opens = placesOpen(); if (!opens.length) { if (!goMine({ kind: 'fcave' })) break; sellSpare(); continue; }
       // 모자란 광석이 가장 잘 나오는 곳 (마을 광산이나 집 광산의 알맞은 깊이)
@@ -224,7 +235,7 @@ function brain() {
       odd: [Number.isFinite(S.gold) && S.gold >= 0 ? '' : '돈 이상', Number.isFinite(S.energy) ? '' : '기력 이상', Object.entries({ ...S.inv, ...S.carry }).some(([, n]) => !(n >= 0)) ? '물건 수 이상' : ''].filter(Boolean) }));
     // 막(마을)마다
     const at = id => { const i = info.quests.indexOf(id); return i >= 0 && firstDay[i] ? firstDay[i] : null; };
-    const acts = [['1막 우리 마을 (산마을 가기 전)', at('stage3')], ['2막 산마을 (은 주괴 납품까지)', at('mreq2')], ['3막 화산 (전직까지)', at('path')], ['4막 항구 (등대까지)', at('preq2')], ['5막 산의 심장', at('calm')]];
+    const acts = [['1막 우리 마을 (산마을 가기 전)', at('stage3')], ['2막 산마을 (설원 우두머리까지)', at('mboss')], ['3막 화산 (용암 우두머리까지)', at('vboss')], ['4막 항구 (해안 우두머리까지)', at('pboss')], ['5막 산의 심장', at('calm')]];
     let gap = 0, gapAt = 0; for (let i = 1; i < growth.length; i++) { const g2 = growth[i] - growth[i - 1]; if (g2 > gap) { gap = g2; gapAt = growth[i - 1]; } }
     // 막힘: 같은 퀘스트에 15일 넘게
     const stuck = []; let st = rows[0].qid, from = rows[0].day; rows.forEach(r => { if (r.qid !== st) { st = r.qid; from = r.day; } else if (r.day - from === 15 && r.qid !== 'end' && !(r.calm && r.qid.startsWith('deep'))) stuck.push(`${r.qid}(${from}일부터)`); });   // 심장 뒤 깊이 기록은 끝없는 선택 목표라 뺌
