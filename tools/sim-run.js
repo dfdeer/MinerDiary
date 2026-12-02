@@ -54,6 +54,7 @@ function brain() {
     if (id === 'rail') return { need: RAIL.need, gold: RAIL.gold };
     if (id === 'path') return PATH_COST('rubyGem', ['star', 'leaf']);
     if (id === 'gold') return { need: {}, gold: 500 };
+    if (typeof TOWN_REQ !== 'undefined' && TOWN_REQ[id]) return { need: TOWN_REQ[id].need, gold: 0 };
     return null;
   };
   const wants = (cur) => {   // 모자란 날감(원료)과 돈 (cur면 지금 퀘스트만)
@@ -97,6 +98,7 @@ function brain() {
       if ((id === 'cart' || id === 'sickle') && S.restored.includes('smithy')) { craft(id); if (S[id]) { did = true; continue; } }
       if (id === 'rail') { buildRail(); if (S.rail) { did = true; continue; } }
       if (id.startsWith('fix')) { const k = id.slice(3), F = TOWN_FIX[k]; if (hasAll(F.need) && S.gold >= F.gold && use(travelCost(k) * 2)) { S.loc = k; townFix(); S.loc = 'home'; did = townFixed(k); if (did) { log(`${TOWNS[k].short} 사건 해결`); continue; } } }
+      if (typeof TOWN_REQ !== 'undefined' && TOWN_REQ[id]) { const Rq = TOWN_REQ[id]; if (hasAll(Rq.need) && use(travelCost(Rq.town) * 2)) { S.loc = Rq.town; townReq(); S.loc = 'home'; did = reqDone(id); if (did) { log(`의뢰 ${id}`); continue; } } }
       if (id === 'path' && edgeFull() && townFixed('volcano')) { const C = PATH_COST('rubyGem', ['star', 'leaf']); if (hasAll(C.need) && S.gold >= C.gold) { forgeSel = { mode: 'up', path: 'fire', subs: ['star', 'leaf'] }; finishForge(1); did = !!S.path; if (did) { log('전직 (불꽃)'); continue; } } }
     }
   };
@@ -154,6 +156,7 @@ function brain() {
       else if (id === 'lore') { if (S.deepest >= 12) { if (!force('lore', 8)) break; continue; } }
       else if (id === 'mtn' || id === 'volcano' || id === 'port') { if (visitTown(id)) continue; }
       else if (id === 'gemcave') { if (caveTrip('mtn')) continue; }
+      else if ({ mcave: 1, vcave: 1, pcave: 1, fshard: 1 }[id]) { const k = { mcave: 'mtn', vcave: 'volcano', pcave: 'port', fshard: 'forest' }[id]; if (hasE(40) && caveTrip(k)) continue; }
       else if (id === 'shards') { const k = SHARD_AT.find(k => !(S.shards || {})[k] && (k === 'forest' ? pickPower() >= F_ZONES[3].need : (S.visited || {})[k])); if (k && hasE(40)) { if (caveTrip(k)) continue; } }
       else if (id === 'heart') { if (S.deepest >= HEART_L) { if (!force('heart', 6)) break; continue; } }
       else if (id === 'calm') { if (shardN() >= 4 && S.deepest >= HEART_L) { S.heartCalm = S.day; questEvent('calm'); log('산의 심장 달램'); continue; } }
@@ -221,7 +224,7 @@ function brain() {
       odd: [Number.isFinite(S.gold) && S.gold >= 0 ? '' : '돈 이상', Number.isFinite(S.energy) ? '' : '기력 이상', Object.entries({ ...S.inv, ...S.carry }).some(([, n]) => !(n >= 0)) ? '물건 수 이상' : ''].filter(Boolean) }));
     // 막(마을)마다
     const at = id => { const i = info.quests.indexOf(id); return i >= 0 && firstDay[i] ? firstDay[i] : null; };
-    const acts = [['1막 우리 마을 (성벽 문까지)', at('gate')], ['2막 산마을 (사건 해결)', at('fixmtn')], ['  은 곡괭이', at('pick3')], ['3막 화산 (사건 해결)', at('fixvolcano')], ['  금 곡괭이', at('pick4')], ['  전직', at('path')], ['4막 항구 (사건 해결)', at('fixport')], ['  심장 조각 넷', at('shards')], ['5막 산의 심장', at('calm')]];
+    const acts = [['1막 우리 마을 (산마을 가기 전)', at('stage3')], ['2막 산마을 (은 주괴 납품까지)', at('mreq2')], ['3막 화산 (전직까지)', at('path')], ['4막 항구 (등대까지)', at('preq2')], ['5막 산의 심장', at('calm')]];
     let gap = 0, gapAt = 0; for (let i = 1; i < growth.length; i++) { const g2 = growth[i] - growth[i - 1]; if (g2 > gap) { gap = g2; gapAt = growth[i - 1]; } }
     // 막힘: 같은 퀘스트에 15일 넘게
     const stuck = []; let st = rows[0].qid, from = rows[0].day; rows.forEach(r => { if (r.qid !== st) { st = r.qid; from = r.day; } else if (r.day - from === 15 && r.qid !== 'end' && !(r.calm && r.qid.startsWith('deep'))) stuck.push(`${r.qid}(${from}일부터)`); });   // 심장 뒤 깊이 기록은 끝없는 선택 목표라 뺌
