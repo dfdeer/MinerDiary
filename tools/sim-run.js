@@ -38,7 +38,7 @@ function brain() {
     const o = oreAt(p), metal = o === 'iron' || o === 'silver' || o === 'gold';
     let n = 1 + accEff('extra') + (o === 'coal' ? accEff('coal') : 0);
     if (R() < doubleChance(metal) + COMBO_BONUS[3]) n *= 2;
-    if (p.kind === 'home') { const D = S.deep, L0 = D.L, t0 = D.town; D.L = p.L; D.town = null; const vg = veinGrade(); D.L = L0; D.town = t0; n += Math.floor(vg / 2) + (vg % 2 && R() < .5 ? 1 : 0); }
+    if (p.kind === 'home') { const D = S.deep, L0 = D.L, t0 = D.town; D.L = p.L; D.town = null; const ex = veinExtra(); D.L = L0; D.town = t0; n += Math.floor(ex) + (R() < ex % 1 ? 1 : 0); }
     addItem(o, n); W.places[p.kind] = (W.places[p.kind] || 0) + 1; return true;
   };
   // 쓸 물건: 지금과 다음 몇 퀘스트, 다음 곡괭이, 날 세우기에 드는 것은 남기고 나머지를 팖
@@ -101,11 +101,11 @@ function brain() {
     }
   };
   // 곳 고르기
-  const bestHome = () => ({ kind: 'home', L: Math.max(1, Math.min(maxFloor(), S.deepest + 1, 60)) });
+  const bestHome = () => ({ kind: 'home', L: Math.max(1, Math.min(maxFloor(), S.deepest + 1)) });
   const goMine = p => {   // 하루 캐기
     let trip = 0;
     if (p.kind === 'home') {
-      if (!S.restored.includes('mine')) return 0; trip = WALK.home + Math.min(p.L, S.deepest) * WALK.floor * .5; if (!use(trip)) return 0;
+      if (!S.restored.includes('mine')) return 0; trip = WALK.home + Math.min(Math.min(p.L, S.deepest) * WALK.floor * .5, 15);   // 깊은 곳은 야영지에서 이어 감 if (!use(trip)) return 0;
       // 새 층: 구멍을 찾아 한 층씩 (층마다 걸음과 바위 몇 개), 깊이 퀘스트면 기력이 되는 만큼 여러 층
       const goal = p.L <= S.deepest ? p.L : (q() || {}).id && q().id.startsWith('deep') ? Math.min(maxFloor(), q().need || p.L) : p.L;   // 캐러 온 층이 이미 가 본 곳이면 더 안 내려감
       while (S.deepest < goal && S.deepest < maxFloor() && hasE(WALK.floor + 3 * hitsAt(S.deepest + 1) + 20)) { use(WALK.floor + 3 * hitsAt(S.deepest + 1)); S.deepest += 1; questEvent(); }
@@ -113,7 +113,7 @@ function brain() {
     }
     else if (p.kind === 'town') { trip = travelCost(p.k) + p.L * WALK.floor; if (!use(trip)) return 0; }
     else if (p.kind === 'fcave') { if (!use(3)) return 0; }
-    let n = 0; const back = p.kind === 'town' ? travelCost(p.k) : p.kind === 'home' ? p.L * 2 : 1;
+    let n = 0; const back = p.kind === 'town' ? travelCost(p.k) : p.kind === 'home' ? Math.min(p.L * 2, 12) : 1;   // 깊은 곳에선 귀환서나 야영을 쓰니 돌아오는 비용에 상한
     while (hasE(back + 8) && n < 400) { if (!digOne(p)) break; n++; }
     use(Math.min(back, S.energy - 1)); return n;
   };
@@ -163,7 +163,16 @@ function brain() {
       const lack = Object.keys(raw).filter(k => raw[k] > 0);
       let p = null;
       const wantGem = lack.find(k => ['ruby', 'diamond', 'emerald', 'sapphire'].includes(k));
-      if (wantGem) { const k = Object.keys(TOWN_GEM).find(t => TOWN_GEM[t] === wantGem); if (hasE(40) && caveTrip(k)) { tryProgress(); continue; } }
+      if (wantGem) {
+        const k = Object.keys(TOWN_GEM).find(t => TOWN_GEM[t] === wantGem), sk = k === 'forest' ? 'home' : k;
+        // 돈이 넉넉하면 그 마을 시장에서 보석 원석을 삼 (기획 104번, 하루 두 개, 그 날 값)
+        if (typeof GEM_SHOP !== 'undefined' && W.gemDay !== S.day + sk && (sk === 'home' || (S.visited || {})[sk])) {
+          const g = gemPrice(sk); let got = 0;
+          if (S.gold > g * 2 + 4000 && gemOpen(sk) && (sk === 'home' || use(travelCost(sk) * 2))) { while (gemLeft(sk) > 0 && S.gold > g + 4000) { S.gold -= g; S.gemBuy = S.gemBuy || {}; const c = S.gemBuy[sk] && S.gemBuy[sk].d === S.day ? S.gemBuy[sk] : (S.gemBuy[sk] = { d: S.day, n: 0 }); c.n++; give(wantGem, 1); got++; } W.bought = (W.bought || 0) + got; }
+          W.gemDay = S.day + sk; if (got) { cutNeeded(); tryProgress(); continue; }
+        }
+        if (hasE(40) && caveTrip(k)) { tryProgress(); continue; }
+      }
       if (lack.some(k => ['wood', 'fiber', 'oldwood', 'herb', 'mush'].includes(k)) && hasE(15)) { gatherForest(10); if (lack.includes('oldwood')) give('oldwood', 3); continue; }
       const opens = placesOpen(); if (!opens.length) { if (!goMine({ kind: 'fcave' })) break; sellSpare(); continue; }
       // 모자란 광석이 가장 잘 나오는 곳 (마을 광산이나 집 광산의 알맞은 깊이)
@@ -175,7 +184,7 @@ function brain() {
       }
       if (!p) { let bv = -1; opens.forEach(o => { const v = placeValue(o) - (o.kind === 'town' ? travelCost(o.k) * .4 : 0); if (v > bv) { bv = v; p = o; } }); }
       // 깊이 퀘스트면 집 광산으로 한 층 더 (모자란 광석이 없을 때)
-      if (id && id.startsWith('deep') && (!need || S.day % 2)) p = bestHome();
+      if (id && id.startsWith('deep') && (!need || S.day % 2) && !(S.heartCalm && S.gold < gold && S.day % 3)) p = bestHome();   // 심장 뒤 깊이 기록은 돈이 모자라면 덜 감
       if (W.dbg) W.dbgL.push(`${S.day} ${id} need=${need} lack=${lack.join('/')} p=${JSON.stringify(p)} e=${S.energy}`);
       const n = goMine(p); sellSpare(); tryProgress(); smeltNeeded(); cutNeeded();
       if (!n) break;
@@ -208,7 +217,7 @@ function brain() {
       if (prev && (r.pick !== prev.pick || r.edge !== prev.edge || r.plus !== prev.plus || r.restored !== prev.restored || r.towns !== prev.towns || r.shards !== prev.shards || r.max !== prev.max || r.q !== prev.q)) growth.push(r.day);
       prev = r;
     }
-    const info = await page.evaluate(() => ({ quests: QUESTS.map(q => q.id), texts: QUESTS.map(q => q.text), forced: window.SIMW.forced, log: window.SIMW.log, places: window.SIMW.places, gem: window.SIMW.gemTrips,
+    const info = await page.evaluate(() => ({ bought: window.SIMW.bought, quests: QUESTS.map(q => q.id), texts: QUESTS.map(q => q.text), forced: window.SIMW.forced, log: window.SIMW.log, places: window.SIMW.places, gem: window.SIMW.gemTrips,
       odd: [Number.isFinite(S.gold) && S.gold >= 0 ? '' : '돈 이상', Number.isFinite(S.energy) ? '' : '기력 이상', Object.entries({ ...S.inv, ...S.carry }).some(([, n]) => !(n >= 0)) ? '물건 수 이상' : ''].filter(Boolean) }));
     // 막(마을)마다
     const at = id => { const i = info.quests.indexOf(id); return i >= 0 && firstDay[i] ? firstDay[i] : null; };
@@ -224,7 +233,7 @@ function brain() {
     console.log(`  성장 없던 가장 긴 구간: ${gap}일 (${gapAt}일부터), 날마다 돈: ` + rows.filter((r, i) => i % 10 === 9).map(r => `${r.day}:${r.gold}`).join(' '));
     const plusAt = {}; rows.forEach(r => { if (r.path && plusAt[r.plus] === undefined) plusAt[r.plus] = r.day; });
     if (Object.keys(plusAt).length) console.log('  강화 (단계:날): ' + Object.entries(plusAt).map(([p, d]) => `+${+p + 4}:${d}`).join(' '));
-    console.log(`  어림으로 넘긴 퀘스트: ${Object.keys(info.forced).join(', ') || '없음'}, 캔 곳: ${JSON.stringify(info.places)}, 보석 동굴 ${info.gem}번`);
+    console.log(`  어림으로 넘긴 퀘스트: ${Object.keys(info.forced).join(', ') || '없음'}, 캔 곳: ${JSON.stringify(info.places)}, 보석 동굴 ${info.gem}번, 산 보석 원석 ${info.bought || 0}개`);
     console.log('  사건: ' + info.log.slice(0, 14).join(' / '));
     const qd = info.quests.map((id, i) => firstDay[i] ? `${i + 1}.${info.texts[i]} ${firstDay[i]}` : null).filter(Boolean);
     console.log('  퀘스트 깬 날: ' + qd.join(', '));
