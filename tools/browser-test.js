@@ -676,7 +676,8 @@ const shot = process.argv[2];
 
   // 13-0f. 세공소: (깊이 7을 갔다 치고) 고치고, 원석을 막대 놀이로 깎아 보석
   await page.evaluate(() => { S.deepest = 7; questEvent(); S.inv.ironBar = (S.inv.ironBar || 0) + 3; S.inv.crystal = 3; S.gold += 1600; renderHud(); });
-  ok((await quest()).includes('세공소'), '깊이 7과 철 곡괭이 다음 퀘스트 「세공소 고치기」');
+  ok((await quest()).includes('성벽 문'), '깊이 7과 철 곡괭이 다음 퀘스트 「성벽 문 고치기」 (기획 104번, 세공소는 산마을 뒤)');
+  const qGate = await page.evaluate(() => { const g = S.quest; S.quest = QUESTS.findIndex(q => q.id === 'jewel'); renderHud(); return g; });   // 세공소 흐름을 먼저 시험하고 성벽 문으로 돌아옴
   await visit('jewel', '#sheet [data-a="restore"][data-o="jewel"]');
   await page.click('#sheet [data-a="restore"][data-o="jewel"]');
   ok((await st()).restored.includes('jewel') && (await quest()).includes('보석'), '세공소를 고치면 퀘스트 「보석 깎기」');
@@ -695,8 +696,8 @@ const shot = process.argv[2];
   await page.click('#sheet [data-a="close"]');
 
   // 13-0g. 성벽 문과 사냥: (깊이 10을 갔다 치고) 문을 고치고, 검을 만들고, 성 밖에서 몬스터 셋을 잡음
-  await page.evaluate(() => { S.deepest = 10; questEvent(); S.inv.ironBar = 5; S.inv.wood = 20; S.inv.copperBar = 3; S.gold += 2200; renderHud(); });
-  ok((await quest()).includes('성벽 문'), '깊이 10 다음 퀘스트 「성벽 문 고치기」');
+  await page.evaluate(g => { S.quest = g; S.deepest = 10; questEvent(); S.inv.ironBar = 5; S.inv.wood = 20; S.inv.copperBar = 3; S.gold += 2200; renderHud(); }, qGate);
+  ok((await quest()).includes('성벽 문'), '철 곡괭이 다음 퀘스트 「성벽 문 고치기」');
   await visit('gate', '#sheet [data-a="restore"][data-o="gate"]');
   await page.click('#sheet [data-a="restore"][data-o="gate"]');
   ok((await st()).restored.includes('gate') && (await quest()).includes('토벌'), '성벽 문을 고치면 퀘스트 「성 밖 몬스터 토벌」');
@@ -793,10 +794,10 @@ const shot = process.argv[2];
   await tclick(9, 12, '#sheet [data-a="tfix"]');
   ok(await page.locator('#sheet [data-a="tfix"]').isDisabled() && (await page.textContent('#sheet h2')).includes('얼어붙은 광산') && await page.locator('#sheet [data-a="townmine"]').count() === 0, '산마을 광산은 얼어붙어 있어 석탄 없이는 못 녹임');
   await page.evaluate(() => { S.carry.coal = 10; S.gold += 300; showTownFix(); });
-  const gFx = (await st()).gold;
+  const gFx = (await st()).gold, rwFx = await page.evaluate(() => { const i = id => QUESTS.findIndex(q => q.id === id); return QUESTS.slice(i('fixmtn'), i('cart')).reduce((a, q) => a + (q.reward || 0), 0); });
   await page.click('#sheet [data-a="tfix"]');
   s = await st();
-  ok(s.townFix && s.townFix.mtn && !s.carry.coal && s.gold === gFx - 300 + 300 && (await page.textContent('#sheet')).includes('화산 마을 대장장이') && (await quest()).includes('손수레'), '석탄 10과 🪙300으로 광산을 녹이면 반장이 화산 마을 실마리를 주고 다음 퀘스트 「손수레 만들기」 (보상 🪙300)');
+  ok(s.townFix && s.townFix.mtn && !s.carry.coal && s.gold === gFx - 300 + rwFx && (await page.textContent('#sheet')).includes('화산 마을 대장장이') && (await quest()).includes('손수레'), '석탄 10과 🪙300으로 광산을 녹이면 반장이 화산 마을 실마리를 주고, 이미 한 세공소, 보석 깎기, 낫, 깊이 10은 저절로 넘어가 다음 퀘스트 「손수레 만들기」');
   await page.click('#sheet [data-a="close"]');
   await tclick(9, 12, '#sheet [data-a="townmine"]');
   await page.click('#sheet [data-a="townmine"]');
@@ -872,9 +873,14 @@ const shot = process.argv[2];
   ok(true, '건너뛰지 않아도 2초쯤 뒤 알아서 도착');
   await page.evaluate(() => { S.energy = S.max; enterTown('port', 'road'); S.inv.crystalGem = 0; S.carry = { crystalGem: 2 }; });
   const gPt = (await st()).gold;
-  await page.evaluate(() => showTownObj(TOWN_OBJ[1]));
+  await page.evaluate(() => { twTab = 'sell'; showTownObj(TOWN_OBJ[1]); });
   await page.click('#sheet [data-a="tsell"][data-o="crystalGem"]');
   ok((await st()).gold === gPt + 2 * Math.round(180 * 1.6), '항구 마을은 보석을 1.6배에 삼');
+  // 보석 원석 (기획 104번): 마을 시장 구매 칸에서 그 마을 보석 원석을 하루 두 개, 날마다 바뀌는 값에
+  {
+    const gb = await page.evaluate(() => { closeSheet(); twTab = 'buy'; S.gold += 10000; S.gemBuy = {}; const s0 = have('sapphire'), g0 = S.gold, pr = gemPrice('port'); showTownObj(TOWN_OBJ[1]); const btn = !!document.querySelector('#sheet [data-a="gbuy"]'); gemBuy(); gemBuy(); gemBuy(); const r = { btn, got: have('sapphire') - s0, paid: g0 - S.gold, pr, left: gemLeft('port'), dis: document.querySelector('#sheet [data-a="gbuy"]').disabled }; S.day++; r.next = gemLeft('port'); r.pr2 = gemPrice('port'); S.day--; return r; });
+    ok(gb.btn && gb.got === 2 && gb.paid === gb.pr * 2 && gb.left === 0 && gb.dis && gb.next === 2 && gb.pr % 50 === 0 && gb.pr >= 1100 * .8 && gb.pr <= 1100 * 1.2, `항구 시장에서 사파이어 원석을 하루 두 개까지 그날 값에 삼, 다음 날 다시 두 개 (${JSON.stringify(gb)})`);
+  }
   await page.evaluate(() => { closeSheet(); enterTownMine(); });
   ok(await page.evaluate(() => S.deep.town === 'port' && TOWNS.port.ores.flat().some(([k]) => k === 'pearl')), '바닷가 광산엔 진주');
   await page.evaluate(() => { leaveTownMine(); homeFromTown(); enterTown('volcano', 'road'); homeFromTown(); S.inv.ironBar = 20; S.inv.oldwood = 20; S.gold += 5000; showWorld(); });
@@ -1024,7 +1030,7 @@ const shot = process.argv[2];
     ok(await page.evaluate(() => S.heartCalm > 0 && window.MinerDiary.scene() === 'village'), '엔딩 뒤에도 계속 놀 수 있고 광장에 축제 등불');
     // 엔딩 뒤 끝없는 깊이 기록 (기획 86번)
     const dq = await page.evaluate(() => { S.quest = QUESTS.length; const t0 = questNow().text; const g0 = S.gold; S.deepest = Math.max(S.deepest, 45); questEvent(); return { t0, t1: questNow().text, dg: S.gold - g0, end: S.endDeep }; });
-    ok(dq.t0 === '깊이 40 기록' && dq.t1 === '깊이 50 기록' && dq.dg === 4000 && dq.end === 40, `엔딩 뒤엔 깊이 10마다 기록 퀘스트가 이어짐 (${JSON.stringify(dq)})`);
+    ok(dq.t0 === '깊이 40 기록' && dq.t1 === '깊이 50 기록' && dq.dg === 1000 + 40 * 30 && dq.end === 40, `엔딩 뒤엔 깊이 10마다 기록 퀘스트가 이어짐 (${JSON.stringify(dq)})`);
   }
 
   // 13-3. 곡괭이 전직과 강화 (기획 97번): 금 곡괭이 다음 5강에서 보석으로 길을 고르고, 강화는 주괴와 내 길 보석, 길을 바꾸면 길 효과만 처음부터
@@ -1047,7 +1053,7 @@ const shot = process.argv[2];
     const subOn = await page.evaluate(() => [...document.querySelectorAll('#sheet .paths.sub button.on')].map(b => b.dataset.o).sort().join());
     await page.click('#sheet [data-a="forgeGo"]'); await hitQ(page);
     const r1 = await page.evaluate(() => ({ path: S.path, subs: (S.subs || []).slice().sort().join(), plus: S.plus, lv: S.pathLv, name: pickName(), atk: power(), gem: have('rubyGem'), pow: pickEff('pow'), sa: have('sapphireGem'), di: have('diamondGem') }));
-    ok(r1.path === 'fire' && r1.subs === subOn && r1.subs === 'star,wave' && r1.pow === 4 && r1.sa === 3 && r1.di === 3 && r1.plus === 1 && r1.lv === 1 && r1.name === '불꽃 곡괭이 +5' && r1.gem === 3, `루비 보석으로 불꽃의 길 전직, 불꽃 곡괭이 +5 (${JSON.stringify(r1)})`);
+    ok(r1.path === 'fire' && r1.subs === subOn && r1.subs === 'star,wave' && r1.pow === 4 && r1.sa === 4 && r1.di === 4 && r1.plus === 1 && r1.lv === 1 && r1.name === '불꽃 곡괭이 +5' && r1.gem === 4, `루비 보석으로 불꽃의 길 전직, 불꽃 곡괭이 +5, 처음 전직엔 보석 한 벌 선물 (${JSON.stringify(r1)})`);
     await smithy('pick');
     ok(await page.locator('#sheet [data-a="forgeUp"][data-o="fire"]').count() === 0 && await page.locator('#sheet .pips i').count() === 5, '전직 뒤엔 날 세우기 다섯 칸을 채워야 강화가 열림');
     const pw0 = await page.evaluate(() => pickPower());
@@ -1062,7 +1068,7 @@ const shot = process.argv[2];
     ok(await page.locator('#sheet [data-a="pathReset"]').count() === 1 && await page.locator('#sheet [data-o="switch"]').count() === 0, '전직하면 곡괭이 칸에 강화와 전직 초기화 단추 (길 바꾸기는 없음)');
     await page.click('#sheet [data-a="pathReset"]');
     const r3 = await page.evaluate(() => ({ path: S.path, plus: S.plus, edgePow: S.edgePow, name: pickName(), ruby: have('rubyGem'), sa: have('sapphireGem'), di: have('diamondGem'), cu: have('copperBar'), gold: S.gold, iron: have('ironBar'), goldBar: have('goldBar') }));
-    ok(!r3.path && r3.plus === 0 && r3.edgePow === 15 && r3.cu === 20 && r3.name === '금 곡괭이' && r3.ruby === 6 && r3.sa === 4 && r3.di === 4 && r3.gold > before.gold && r3.iron === 9 && r3.goldBar === 9, `전직 초기화하면 금 곡괭이(날 다섯 칸은 그대로)로 돌아가고 루비 보석, 주괴, 돈을 모두 돌려받음 (${JSON.stringify(r3)})`);
+    ok(!r3.path && r3.plus === 0 && r3.edgePow === 15 && r3.cu === 20 && r3.name === '금 곡괭이' && r3.ruby === 7 && r3.sa === 5 && r3.di === 5 && r3.gold > before.gold && r3.iron === 9 && r3.goldBar === 9, `전직 초기화하면 금 곡괭이(날 다섯 칸은 그대로)로 돌아가고 루비 보석, 주괴, 돈을 모두 돌려받음 (${JSON.stringify(r3)})`);
     await page.click('#sheet [data-a="forgeUp"]');
     ok(await page.locator('#sheet .paths:not(.sub) button').count() === 4, '초기화 뒤엔 다시 길 넷 중에서 전직');
     await page.click('#sheet [data-a="smithyBack"]');
