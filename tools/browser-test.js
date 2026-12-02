@@ -1266,6 +1266,14 @@ const shot = process.argv[2];
       S.carry = { coal: 20, ironBar: 5 }; S.gold += 1500; townFix(); r.vFix = townFixed('volcano') && document.querySelector('#sheet').textContent.includes('전직'); closeSheet(); showTownObj(townObj('tsmithy')); r.vSmithy = !!document.querySelector('#sheet [data-a="smTab"]'); closeSheet();
       enterTown('port', 'road'); showTownObj(TOWN_OBJ[2]); r.pLock = document.querySelector('#sheet h2').textContent.includes('물에 잠긴 광산'); closeSheet(); showTownObj(townObj('tsmithy')); r.pSmithy = !!document.querySelector('#sheet [data-a="smTab"]'); closeSheet(); homeFromTown(); return r; });
     ok(fx.vLock && fx.vFix && fx.vSmithy && fx.pLock && fx.pSmithy, `화산 대장간은 꺼진 용광로를 지펴야 쓰고(대장장이가 전직을 알려 줌), 항구 광산은 물에 잠겨 있음, 항구 대장간은 바로 씀 (${JSON.stringify(fx)})`);
+    // 기획 101번 4단계: 강화 5단계마다 곡괭이 빛과 최대 기력 +5(한 번만), 광맥 등급, 항구 첫 도착 흔들림
+    const t4 = await gp.evaluate(() => { const r = {}; S.pick = 4; S.path = 'fire'; S.subs = ['star', 'leaf']; S.pathLv = 5; S.plus = 5; S.edge = 5; S.lvBest = 0; r.t0 = curCfg().tier; const m0 = S.max;
+      forgeSel = { mode: 'up', path: 'fire', subs: S.subs }; finishForge(0); r.lv = pickLv(); r.t1 = curCfg().tier; r.max = S.max - m0; r.news = document.querySelector('#sheet').textContent.includes('최대 기력 +5'); closeSheet();
+      S.plus = 5; S.edge = 5; forgeSel = { mode: 'up', path: 'fire', subs: S.subs }; finishForge(0); r.again = S.max - m0; closeSheet(); S.path = null; S.plus = 0; S.subs = [];
+      const D = S.deep, L0 = D.L; D.L = 29; r.g29 = veinGrade(); D.L = 30; r.g30 = veinGrade(); D.L = 45; r.g45 = veinGrade(); D.L = L0; r.port = TOWNS.port.mine;
+      delete S.quake; S.forestMain = null; S.forest = genRoad('port', S.day); roadArrive(); r.quake = document.querySelector('#sheet h2').textContent.includes('흔들림') && !!S.quake; closeSheet(); homeFromTown(); return r; });
+    ok(t4.t0 === 1 && t4.lv === 10 && t4.t1 === 2 && t4.max === 5 && t4.news && t4.again === 5, `강화 +10에서 곡괭이 빛이 한 단계 세지고 최대 기력 +5, 다시 올려도 한 번만 (${JSON.stringify(t4)})`);
+    ok(t4.g29 === 0 && t4.g30 === 1 && t4.g45 === 2 && t4.port === '바다 밑' && t4.quake, `집 광산 깊이 30부터 10층마다 광맥 등급, 항구 광산은 바다 밑, 항구에 처음 걸어 닿으면 흔들림 (${JSON.stringify(t4)})`);
     // 심장 조각 (기획 101번 3단계): 보석 동굴 맨 아래층에 하나, 주우면 다시 안 생김
     const sh = await gp.evaluate(() => { S.shards = {}; enterTown('mtn', 'road'); showTownObj(townObj('tcave')); const bot = 1 - (S.deep.caveN || 1); startDeep(bot, 0, 1); const r = { t: mT(2, 0), top: bot === 0 ? 'Y' : (startDeep(0, 0, 1), mT(2, 0)) }; startDeep(bot, 0, 1); takeShard(2, 0); r.got = !!S.shards.mtn; r.n = shardN(); r.after = mT(2, 0); leaveTownMine(); homeFromTown(); return r; });
     ok(sh.t === 'Y' && (sh.top === 'Y' || sh.top === 'f') && sh.got && sh.n === 1 && sh.after === 'f', `보석 동굴 맨 아래층에 심장 조각, 주우면 1/4 (${JSON.stringify(sh)})`);
