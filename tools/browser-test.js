@@ -929,6 +929,19 @@ const shot = process.argv[2];
     });
     ok(g.size >= 4 && g.big < .03 && g.fog, `마을 땅은 묶음 그림 ${g.size}개로 옮겨 그리고 그때그때 그린 것과 크게 다른 점 ${(g.big * 100).toFixed(2)}%`);
   }
+  // 전체 디자인 개편 (기획 114번): 성벽은 이어진 곡선 띠, 둥근 탑은 3칸 넘게 떨어짐, 다른 마을 여관은 마을마다 다른 색
+  {
+    const w = await page.evaluate(() => {
+      let curve = 0, walls = 0; const tw = [];
+      for (let y = 0; y < 40; y++) for (let x = 0; x < 40; x++) { if (!isWall(x, y)) continue; walls++; const r = wallRuns(x, y); if (r.length && r[0].length > 2) curve++; if (wallTower(x, y)) tw.push([x, y]); }
+      let near = 0; for (let i = 0; i < tw.length; i++) for (let j = i + 1; j < tw.length; j++) if (Math.abs(tw[i][0] - tw[j][0]) <= 3 && Math.abs(tw[i][1] - tw[j][1]) <= 3) near++;
+      const shot = pal => { const t = document.createElement('canvas'); t.width = 300; t.height = 300; const c = t.getContext('2d'); const o0 = iso(1.5, 1.5, 0); c.translate(150 - o0[0], 220 - o0[1]); drawBuilding(c, { gx: 0, gy: 0, w: 3, d: 3, kind: 'kitchen', grow: 1, done: true, z0: 0, icon: 'ic_moon', door: [1, 3], pal }, false); return c.getImageData(0, 0, 300, 300).data; };
+      const a = shot('volcano'), b = shot('port'); let diff = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 60) diff++;
+      return { walls, curve, towers: tw.length, near, diff };
+    });
+    ok(w.curve === w.walls && w.towers >= 4 && w.near === 0, `성벽 ${w.walls}칸 모두 곡선 띠로 이어지고 둥근 탑 ${w.towers}개는 3칸 넘게 떨어짐`);
+    ok(w.diff > 2000, `다른 마을 여관은 마을마다 다른 벽과 지붕 색 (${w.diff})`);
+  }
   ok(await page.locator('#sheet [data-a="walk"][data-o="port"]').count() === 1 && await page.locator('#sheet [data-a="walk"][data-o="volcano"]').count() === 1, '화산 기슭 마을에 가 보면 항구 마을도 지도에 생김');
   await page.evaluate(() => { S.carry = { crystalGem: 2 }; S.visited.port = 1; showWorld(); });
   await page.click('#sheet [data-a="travel"][data-o="port"]');
