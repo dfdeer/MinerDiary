@@ -29,7 +29,7 @@ const shot = process.argv[2];
     const cv = document.querySelector('#sheet canvas[data-room]'); if (!cv) return 'no room';
     const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let lit = 0; for (let i = 3; i < d.length; i += 400) if (d[i] > 0) lit++;
     if (lit < d.length / 400 * .9) return 'blank';
-    const hs = [...document.querySelectorAll('#sheet .room .hot')].map(b => b.getBoundingClientRect()), lb = [...document.querySelectorAll('#sheet .room .hl')].map(b => b.getBoundingClientRect());
+    const hs = [...document.querySelectorAll('#sheet .room .hot:not(.bg)')].map(b => b.getBoundingClientRect()), lb = [...document.querySelectorAll('#sheet .room .hot:not(.bg) .hl')].map(b => b.getBoundingClientRect());
     for (let i = 0; i < hs.length; i++) for (let j = i + 1; j < hs.length; j++) { const a = hs[i], b = hs[j]; if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) return 'overlap ' + i + ' ' + j; }
     for (let i = 0; i < lb.length; i++) for (let j = i + 1; j < lb.length; j++) { const a = lb[i], b = lb[j]; if (a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom) return 'label overlap ' + i + ' ' + j; }
     return hs.length ? 'ok' : 'no hot';
@@ -875,6 +875,31 @@ const shot = process.argv[2];
   ok(await roomOk(page) === 'ok' && await page.locator('#sheet .room [data-a="wsel"]').count() >= 3 && await page.locator('#sheet .dcard').count() >= 2, `지도는 그림 지도에 마을 핀과 갈 곳 카드 (기획 91번) (${await roomOk(page)})`);
   await page.click('#sheet .room [data-a="wsel"][data-o="port"]');
   ok(await page.locator('#sheet .dcard.sel[data-k="port"]').count() === 1, '지도에서 마을 핀을 누르면 그 마을 카드가 골라짐');
+  // 큰 지도 (기획 111번): 지도를 누르면 화면 전체에 지도만, 핀을 누르면 확정 뒤 바로 그 마을로
+  {
+    const box = await page.locator('#sheet .room').boundingBox();
+    const hit = await page.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); return e ? e.outerHTML.slice(0, 120) : 'none'; }, [box.x + box.width * .06, box.y + box.height * .5]);
+    await page.mouse.click(box.x + box.width * .06, box.y + box.height * .5);
+    const big = await page.evaluate(() => { const r = sheet.querySelector('.room').getBoundingClientRect(); return { big: sheet.classList.contains('mapbig'), pins: sheet.querySelectorAll('.room [data-a="wgo"]').length, cards: sheet.querySelectorAll('.dcard').length, h: r.height, vh: innerHeight, here: !!sheet.querySelector('[data-a="wgo"][data-o="home"][disabled]') }; });
+    ok(big.big && big.pins >= 3 && big.cards === 0 && big.h > big.vh * .75 && big.here, `지도 빈 곳을 누르면 화면 전체 큰 지도 (핀 ${big.pins}, 높이 ${Math.round(big.h)}/${big.vh}, 지금 마을은 못 누름)`);
+    if (shot) await page.screenshot({ path: path.join(shot, 'worldbig.png') });
+    await page.click('#sheet .wzoom');
+    ok(await page.evaluate(() => !sheet.classList.contains('mapbig') && !!sheet.querySelector('.dcard')), '작게 단추로 카드가 있는 지도로 돌아감');
+    await page.click('#sheet .wzoom');
+    await page.evaluate(() => { window.MinerDiary.autoConfirm(false); S.visited.volcano = 1; S.energy = S.max; showWorld(); });
+    const e0 = (await st()).energy;
+    await page.click('#sheet .room [data-a="wgo"][data-o="volcano"]');
+    const cf = await page.evaluate(() => ({ ok: !!sheet.querySelector('[data-a="cfOk"]'), txt: sheet.textContent }));
+    ok(cf.ok && cf.txt.includes('화산') && (await st()).energy === e0, '큰 지도 핀을 누르면 마을 이름과 기력이 적힌 확정 창');
+    await page.click('#sheet [data-a="cfBack"]');
+    ok(await page.evaluate(() => sheet.classList.contains('mapbig') && !!sheet.querySelector('[data-a="wgo"]')), '뒤로를 누르면 큰 지도로 돌아감');
+    await page.click('#sheet .room [data-a="wgo"][data-o="volcano"]'); await page.click('#sheet [data-a="cfOk"]');
+    ok(await page.evaluate(() => !!window.MinerDiary.trip() && sheet.hidden), '확정하면 이동 장면으로 바로 감');
+    await page.click('#skip');
+    await page.waitForFunction(() => window.MinerDiary.scene() === 'town' && S.loc === 'volcano', null, { timeout: 1500 });
+    await page.evaluate(() => { window.MinerDiary.autoConfirm(true); homeFromTown(); S.energy = S.max; showWorld(); });
+    ok(await page.evaluate(() => !sheet.classList.contains('mapbig')), '다음에 지도를 열면 다시 작은 지도');
+  }
   ok(await page.locator('#sheet [data-a="walk"][data-o="port"]').count() === 1 && await page.locator('#sheet [data-a="walk"][data-o="volcano"]').count() === 1, '화산 기슭 마을에 가 보면 항구 마을도 지도에 생김');
   await page.evaluate(() => { S.carry = { crystalGem: 2 }; S.visited.port = 1; showWorld(); });
   await page.click('#sheet [data-a="travel"][data-o="port"]');

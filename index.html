@@ -133,6 +133,12 @@ button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .case .ore{width:70%;height:70%;margin:0}.case.on{border-color:#e9b04f;background:radial-gradient(circle at 50% 40%,rgba(255,220,130,.3),rgba(0,0,0,.1))}
 .case.off{opacity:.45}.case.can{border-color:#a8e89a;animation:hotp 1.8s ease-in-out infinite}.case.can .ore{opacity:.65}.case.can i{position:absolute;right:3px;top:1px;font-style:normal;color:#a8e89a;font-size:15px}
 .sheet.full{max-height:96vh}
+.sheet.mapbig{top:0;max-width:none;max-height:none;border-radius:0;padding-bottom:0;display:flex;flex-direction:column;overflow:hidden}
+.sheet.mapbig .wmbox{position:relative;flex:1;min-height:0;margin:0 calc(-1 * var(--sr)) 0 calc(-1 * var(--sl))}
+.sheet.mapbig .wmwrap{height:100%;overflow-x:auto;overflow-y:hidden}.sheet.mapbig .room .hl{font-size:calc(15px * var(--z,1));padding:4px 11px 3px}.sheet.mapbig .room .hl small{font-size:calc(13px * var(--z,1))}.sheet.mapbig .room .hl .ico{width:calc(15px * var(--z,1));height:calc(15px * var(--z,1))}.sheet.mapbig .room .hot.on:disabled .hl{opacity:1}.room .hot.on .hl small{color:#7a4a10}
+.sheet.mapbig .room{height:100%;width:auto;margin:0 auto;border-radius:0;box-shadow:none}
+.room .hot.bg,.room .hot.bg:active{background:transparent;box-shadow:none}.room .hot.bg .hl{display:none}
+.wzoom{position:absolute;right:10px;top:10px;width:40px;height:40px;padding:0;display:grid;place-items:center;border-radius:12px;background:rgba(43,26,18,.78);border:1.5px solid rgba(255,220,160,.4);box-shadow:none}.wzoom .ico{width:22px;height:22px;margin:0}
 .wbag{position:absolute;left:10px;top:10px;display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:999px;background:rgba(43,26,18,.78);color:#fff3dc;font-size:13px;border:1.5px solid rgba(255,220,160,.4)}.wbag .ico{width:15px;height:15px;margin:0}
 .dcards{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px;scroll-snap-type:x mandatory}
 .dcard{flex:1 0 150px;scroll-snap-align:center;display:flex;flex-direction:column;gap:4px;padding:10px 12px;border-radius:16px;background:linear-gradient(rgba(255,235,200,.08),rgba(0,0,0,.2));border:2px solid rgba(255,235,200,.14);box-shadow:0 3px 0 rgba(0,0,0,.3)}
@@ -984,6 +990,8 @@ const ICONS = {
   ic_stat: [['M3.5 20.5h17', 'none', 1.8, '#2b1a12'], ['M5 13h3.4v7.5H5Z', '#5fc9e0'], ['M10.3 8.5h3.4v12H10.3Z', '#e9b04f'], ['M15.6 4h3.4v16.5h-3.4Z', '#8fe08a']],
   ic_note: [['M9 17.5V5.5l10-2v12', 'none', 1.8, '#2b1a12'], ['M3.8 17.6a2.8 2.2 0 1 0 5.6 0a2.8 2.2 0 1 0-5.6 0Z', '#e9b04f'], ['M13.8 15.6a2.8 2.2 0 1 0 5.6 0a2.8 2.2 0 1 0-5.6 0Z', '#e9b04f'], ['M9 5.5l10-2v3l-10 2Z', '#e9b04f', 1.2]],
   ic_close: [['M6 6l12 12M18 6 6 18', 'none', 2.6, '#f6ecdd']],
+  ic_expand: [['M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', 'none', 2.6, '#f6ecdd']],
+  ic_shrink: [['M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5', 'none', 2.6, '#f6ecdd']],
   ic_up: [['M12 5 20 17H4Z', '#8fe08a', 1.2]],
   ic_down: [['M12 19 4 7h16Z', '#f0907a', 1.2]],
   ic_arrow: [['M4 12h12', 'none', 2.4, '#e8d9bd'], ['M13 7l6 5-6 5Z', '#e8d9bd', 0]],
@@ -4413,15 +4421,26 @@ function showWorld() {
   if (!dlist.includes(wmSel)) wmSel = dlist[0] || null;
   const COL = { home: '#d0503e', mtn: '#6a86c8', volcano: '#a8482e', port: '#2f8ad0' };
   // 지도 위 마을 핀: 누르면 아래 카드가 그 마을을 가리킴 (기획 91번)
-  const hots = ['home', ...ok].map(k => { const [x, y] = WM[k]; return { a: 'wsel', o: k, box: [x - 62, y - 76, x + 62, y + 40], name: k === 'home' ? '마을' : TOWNS[k].short, on: wmSel === k }; });
+  const tname = k => k === 'home' ? '우리 마을' : TOWNS[k].n;
+  // 큰 지도 (기획 111번): 화면 전체에 지도만. 마을 핀을 누르면 그 마을로 바로 가기 (처음 가는 곳은 걸어가기)
+  if (wmBig) {
+    const big = ['home', ...ok].map(k => { const [x, y] = WM[k], me = k === here, first = k !== 'home' && !vis[k], c2 = me || first ? 0 : travelCost(k);
+      return { a: 'wgo', o: k, box: [x - 62, y - 76, x + 62, y + 40], name: k === 'home' ? '마을' : TOWNS[k].short, sub: me ? '여기' : first ? ico('ic_boot') : `${PWR}${c2}`, dis: me || (!first && S.energy <= c2), on: me, aria: tname(k) }; });
+    openSheet(ico('ic_map') + '지도', `<div class="wmbox"><div class="wmwrap">${roomHtml('world', big)}</div><span class="wbag">${ico('ic_bag')}${carryN()}/${bagCap()}</span><button class="wzoom" data-a="wsmall" aria-label="작게">${ico('ic_shrink')}</button></div>`);
+    sheet.classList.add('full', 'mapbig');
+    // 폰처럼 좁으면 지도가 옆으로 넘치니 마을 핀들이 가운데 오게 둠
+    const wr = sheet.querySelector('.wmwrap'), xs = ['home', ...ok].map(k => WM[k][0]); if (wr) wr.scrollLeft = (Math.min(...xs) + Math.max(...xs)) / 2 / RW * wr.scrollWidth - wr.clientWidth / 2;
+    return;
+  }
+  const hots = [{ a: 'wbig', box: [0, 0, RW, ROOM_H.world], name: '', cls: 'bg', aria: '크게' }, ...['home', ...ok].map(k => { const [x, y] = WM[k]; return { a: 'wsel', o: k, box: [x - 62, y - 76, x + 62, y + 40], name: k === 'home' ? '마을' : TOWNS[k].short, on: wmSel === k }; })];
   const card = k => {
-    const first = k !== 'home' && !vis[k], c2 = first ? 0 : travelCost(k), name = k === 'home' ? '우리 마을' : TOWNS[k].n;
-    const main = first ? `<button class="btn primary" data-a="walk" data-o="${k}">${ico('ic_boot')}걸어가기</button>`
-      : `<button class="btn primary" data-a="travel" data-o="${k}" ${S.energy > c2 ? '' : 'disabled'}>${PWR}${c2}</button>` + (k !== 'home' ? `<button class="btn" data-a="walk" data-o="${k}" aria-label="걸어가기">${ico('ic_boot')}</button>` : '');
+    const first = k !== 'home' && !vis[k], c2 = first ? 0 : travelCost(k), name = tname(k);
+    const main = first ? `<button class="btn primary" data-a="walk" data-o="${k}" data-nm="${name}">${ico('ic_boot')}걸어가기</button>`
+      : `<button class="btn primary" data-a="travel" data-o="${k}" data-nm="${name}" ${S.energy > c2 ? '' : 'disabled'}>${PWR}${c2}</button>` + (k !== 'home' ? `<button class="btn" data-a="walk" data-o="${k}" data-nm="${name}" aria-label="걸어가기">${ico('ic_boot')}</button>` : '');
     return `<div class="dcard${wmSel === k ? ' sel' : ''}" style="--tc:${COL[k]}" data-k="${k}"><b><i></i>${name}</b><small>${first ? '처음 가는 길' + (roadOpen(k) ? '' : `, 파워 ${ROAD_NEED[k]}`) : S.rail ? '광차 철길' : S.donkey ? '당나귀 수레' : S.cart ? '손수레' : '바로 가기'}</small><div class="dbtns">${main}</div></div>`;
   };
   const railRow = !S.rail && here === 'home' && Object.keys(TOWNS).every(k => vis[k]) ? `<div class="rows" style="margin-top:8px"><div class="rowi"><span class="nm">${ico('ic_rail')}광차 철길 <small class="eff">길 기력 0</small> ${needHtml(RAIL.need, RAIL.gold)}</span><button class="btn small" data-a="rail" ${hasAll(RAIL.need) && S.gold >= RAIL.gold ? '' : 'disabled'}>놓기</button></div></div>` : '';
-  openSheet(ico('ic_map') + '지도', roomHtml('world', hots, `<span class="wbag">${ico('ic_bag')}${carryN()}/${bagCap()}</span>`)
+  openSheet(ico('ic_map') + '지도', roomHtml('world', hots, `<span class="wbag">${ico('ic_bag')}${carryN()}/${bagCap()}</span><button class="wzoom" data-a="wbig" aria-label="크게">${ico('ic_expand')}</button>`)
     + (dlist.length ? `<div class="dcards">${dlist.map(card).join('')}</div>` : '') + railRow);
   sheet.classList.add('full');
   const sel = sheet.querySelector('.dcard.sel'); if (sel) sel.scrollIntoView({ block: 'nearest', inline: 'center' });
@@ -5152,7 +5171,7 @@ function openSheet(title, body, btns, closable = true) {
   sheet.innerHTML = `<header><h2>${title}</h2>${closable ? `<button class="x" data-a="close" aria-label="닫기">${ico('ic_close')}</button>` : ''}</header>${body}${btns ? `<div class="btns">${btns}</div>` : ''}`;
   sheet.querySelectorAll('p').forEach(lineBreaks);
   document.getElementById('veil').hidden = false;
-  const fresh = sheet.hidden; sheet.classList.remove('full');
+  const fresh = sheet.hidden; sheet.classList.remove('full', 'mapbig');
   document.querySelectorAll('.sheet-ghost,.veil-ghost').forEach(g => g.remove());   // 닫히던 창이 아직 내려가는 중이면 치움
   sheet.hidden = false; sheet.classList.remove('in', 'swap'); void sheet.offsetWidth; sheet.classList.add(fresh ? 'in' : 'swap');
   const vl = document.getElementById('veil'); if (fresh) { vl.classList.remove('in'); void vl.offsetWidth; vl.classList.add('in'); }
@@ -5174,6 +5193,7 @@ function lineBreaks(el) {
 }
 // 닫을 땐 창을 곧바로 숨기고(누르기와 판단은 바로 닫힌 것으로), 똑같이 생긴 그림자 창이 아래로 쓱 내려가며 사라짐
 function hideSheet() {
+  wmBig = false;
   const vl = document.getElementById('veil');
   if (!sheet.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
     const g = sheet.cloneNode(true); g.removeAttribute('id'); g.classList.remove('in', 'swap'); g.classList.add('sheet-ghost'); g.setAttribute('aria-hidden', 'true');
@@ -5509,7 +5529,7 @@ function roomKitchen(c, t) {
 // 장면 HTML: hots = [{ a, o, box: [x0, y0, x1, y1], name, sub, dot }]
 function roomHtml(kind, hots, extra = '') {
   const RH = ROOM_H[kind] || 400, pc = (v, m) => (v / m * 100).toFixed(2) + '%';
-  return `<div class="room" style="aspect-ratio:${RW}/${RH}"><canvas data-room="${kind}" width="960" height="${RH * 1.5}"></canvas>${hots.filter(Boolean).map(h => `<button class="hot${h.dot ? ' has' : ''}${h.top ? ' top' : ''}${h.on ? ' on' : ''}" data-a="${h.a}"${h.o !== undefined ? ` data-o="${h.o}"` : ''}${h.dis ? ' disabled' : ''} style="left:${pc(h.box[0], RW)};top:${pc(h.box[1], RH)};width:${pc(h.box[2] - h.box[0], RW)};height:${pc(h.box[3] - h.box[1], RH)}" aria-label="${h.aria || String(h.name).replace(/<[^>]*>/g, '')}"><span class="hl">${h.dot ? `<i class="dot">${h.dot}</i>` : ''}${h.name}${h.sub ? `<small>${h.sub}</small>` : ''}</span></button>`).join('')}${extra}</div>`;
+  return `<div class="room" style="aspect-ratio:${RW}/${RH}"><canvas data-room="${kind}" width="960" height="${RH * 1.5}"></canvas>${hots.filter(Boolean).map(h => `<button class="hot${h.cls ? ' ' + h.cls : ''}${h.dot ? ' has' : ''}${h.top ? ' top' : ''}${h.on ? ' on' : ''}" data-a="${h.a}"${h.o !== undefined ? ` data-o="${h.o}"` : ''}${h.dis ? ' disabled' : ''} style="left:${pc(h.box[0], RW)};top:${pc(h.box[1], RH)};width:${pc(h.box[2] - h.box[0], RW)};height:${pc(h.box[3] - h.box[1], RH)}" aria-label="${h.aria || String(h.name).replace(/<[^>]*>/g, '')}"><span class="hl">${h.dot ? `<i class="dot">${h.dot}</i>` : ''}${h.name}${h.sub ? `<small>${h.sub}</small>` : ''}</span></button>`).join('')}${extra}</div>`;
 }
 // 세공소: 벨벳 벽, 왼쪽 보석 진열장(깎은 보석), 가운데 연마 바퀴와 돋보기 등, 오른쪽 원석 쟁반 셋 (기획 84번)
 function roomJewel(c, t) {
@@ -5675,7 +5695,7 @@ function roomTmarket(c, t) {
 // 세계 지도 (기획 91번): 화면 가득, 게임 그림체(굵은 외곽선, 밝은 색). 북쪽 바다와 모래 해안, 북동쪽 눈 산맥, 남동쪽 화산, 숲과 강과 흙길.
 // 아직 못 가는 곳은 구름이 덮음. 마을 핀을 누르면 아래 카드가 그 마을을 가리킴
 const WM = { home: [168, 646], port: [330, 222], mtn: [478, 418], volcano: [452, 702] };
-let wmSel = null;
+let wmSel = null, wmBig = false;
 function wmCoast(x) { return 150 + Math.sin(x * .018 + 1) * 16 + Math.sin(x * .047) * 8 + Math.max(0, 1 - Math.abs(x - 330) / 110) * 26; }
 function roomWorld(c, t) {
   const H = 820, ok = Object.keys(TOWNS).filter(k => TOWNS[k].open()), here = townHere() ? S.loc : 'home';
@@ -6235,9 +6255,9 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-a]')
 const CONFIRM = new Set(['treq', 'gbuy', 'tfix', 'sleep', 'campSleep', 'kcookSel', 'kcook', 'board', 'donate', 'travel', 'walk', 'restore', 'home', 'buy', 'mbuy', 'nbuy', 'nsell', 'pathReset', 'edge', 'smelt', 'donate', 'craft', 'combine', 'cut', 'donkey', 'fix', 'rail', 'kreq', 'inn', 'sellAll', 'forgeGo', 'calmHeart']);
 let autoOk = false, cfPend = null;   // autoOk: 시험용 (확정을 건너뜀)
 function askConfirm(b) {
-  cfPend = { html: sheet.innerHTML, closable: sheetClosable, a: b.dataset.a, o: b.dataset.o, n: b.dataset.n };
+  cfPend = { html: sheet.innerHTML, closable: sheetClosable, cls: ['full', 'mapbig'].filter(k => sheet.classList.contains(k)), a: b.dataset.a, o: b.dataset.o, n: b.dataset.n };
   const row = b.closest('.rowi'), nm = row ? row.querySelector('.nm') : null, title = sheet.querySelector('h2');
-  openSheet(title ? title.innerHTML : ico('ic_check'), (nm ? `<p>${nm.innerHTML}</p>` : '') + `<p class="big cf">${b.innerHTML}</p>`, '<button class="btn" data-a="cfBack">뒤로</button><button class="btn primary" data-a="cfOk">확정</button>');
+  openSheet(title ? title.innerHTML : ico('ic_check'), (nm ? `<p>${nm.innerHTML}</p>` : b.dataset.nm ? `<p>${b.dataset.nm}</p>` : '') + `<p class="big cf">${b.innerHTML}</p>`, '<button class="btn" data-a="cfBack">뒤로</button><button class="btn primary" data-a="cfOk">확정</button>');
 }
 function act(b) {
   const a = b.dataset.a, n = +b.dataset.n;
@@ -6246,7 +6266,7 @@ function act(b) {
   if ((CONFIRM.has(a) || cfUse) && !b.dataset.ok && !autoOk) { askConfirm(b); return; }
   if (a === 'cfBack' || a === 'cfOk') {
     const p = cfPend; cfPend = null; if (!p) { closeSheet(); return; }
-    sheet.innerHTML = p.html; sheetClosable = p.closable;   // 원래 창으로 되돌림 (뒤로) 또는 되돌린 뒤 그 단추를 누른 것으로
+    sheet.innerHTML = p.html; sheetClosable = p.closable; sheet.classList.add(...(p.cls || []));   // 원래 창으로 되돌림 (뒤로) 또는 되돌린 뒤 그 단추를 누른 것으로
     if (a === 'cfOk') { const t = document.createElement('button'); t.dataset.a = p.a; if (p.o !== undefined) t.dataset.o = p.o; if (p.n !== undefined) t.dataset.n = p.n; t.dataset.ok = '1'; act(t); }
     return;
   }
@@ -6303,6 +6323,8 @@ function act(b) {
   else if (a === 'donate') donate(b.dataset.o);
   else if (a === 'world') showWorld();
   else if (a === 'wsel') { wmSel = b.dataset.o; showWorld(); }
+  else if (a === 'wbig' || a === 'wsmall') { wmBig = a === 'wbig'; showWorld(); }
+  else if (a === 'wgo') { const k = b.dataset.o, t = document.createElement('button'); wmSel = k; t.dataset.a = k === 'home' || (S.visited || {})[k] ? 'travel' : 'walk'; t.dataset.o = k; t.dataset.nm = k === 'home' ? '우리 마을' : TOWNS[k].n; t.innerHTML = t.dataset.a === 'walk' ? `${ico('ic_boot')}걸어가기` : `${PWR}${travelCost(k)}`; act(t); }
   else if (a === 'travel') travel(b.dataset.o);
   else if (a === 'walk') enterRoad(b.dataset.o);
   else if (a === 'skiptrip') endTrip();
