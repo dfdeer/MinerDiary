@@ -917,6 +917,18 @@ const shot = process.argv[2];
     ok(d.air > 1000 && d.cloudDay > 1000 && d.cloudNight === 0 && d.cloudRain === 0, `건물 안 장면에 먼지와 어스름, 낮 마을엔 구름 그림자이고 밤과 비엔 없음 (${d.air}, ${d.cloudDay}, ${d.cloudNight}, ${d.cloudRain})`);
     ok(d.jump <= 12 && d.ore > 100 && d.roof, `땅 색은 이웃 칸과 부드럽게 이어지고(최대 차 ${d.jump}) 광석은 깎인 덩어리로 그려짐`);
   }
+  // 땅 묶음 그림 (기획 113번): 마을 땅을 8×8칸씩 구워 두고 옮겨 그려도 그때그때 그린 것과 거의 같음, 숲 안개는 4분의 1 크기
+  {
+    const g = await page.evaluate(() => {
+      const t = document.createElement('canvas'); t.width = off.width; t.height = off.height; const c = t.getContext('2d');
+      const grab = () => { c.setTransform(DPR, 0, 0, DPR, 0, 0); drawSky(c); c.setTransform(DPR * cam.s, 0, 0, DPR * cam.s, DPR * (W / 2 - cam.fx * cam.s), DPR * (H / 2 - cam.fy * cam.s)); drawIsland(c); return c.getImageData(0, 0, t.width, t.height).data; };
+      for (let k = 0; k < 12; k++) grab();
+      const a = grab(), size = GCACHE.size, gb = groundBaked; groundBaked = () => false; const b = grab(); groundBaked = gb;
+      let big = 0; for (let i = 0; i < a.length; i += 4) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 60) big++;
+      return { size, big: big / (a.length / 4), fog: typeof fogB !== 'undefined' };
+    });
+    ok(g.size >= 4 && g.big < .03 && g.fog, `마을 땅은 묶음 그림 ${g.size}개로 옮겨 그리고 그때그때 그린 것과 크게 다른 점 ${(g.big * 100).toFixed(2)}%`);
+  }
   ok(await page.locator('#sheet [data-a="walk"][data-o="port"]').count() === 1 && await page.locator('#sheet [data-a="walk"][data-o="volcano"]').count() === 1, '화산 기슭 마을에 가 보면 항구 마을도 지도에 생김');
   await page.evaluate(() => { S.carry = { crystalGem: 2 }; S.visited.port = 1; showWorld(); });
   await page.click('#sheet [data-a="travel"][data-o="port"]');

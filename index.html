@@ -2198,6 +2198,63 @@ function wallAt(c, x, y) {
   prism(c, x + .05, y + .05, .32, .32, z0 + 1.5, .3, top, left, right);
   prism(c, x + .6, y + .6, .32, .32, z0 + 1.5, .3, top, left, right);
 }
+// 마을 땅 묶음 그림 (기획 113번): 땅과 길은 거의 바뀌지 않으니 8×8칸씩 한 번 그려 두고 옮겨 그리기만 함 (매 장면 수천 번 칠하던 것을 줄임)
+const GCH = 8, GCACHE = new Map(); let gcKey = '', gcS = 0, gcStill = 0;
+function paintChunk(c, cx, cy) {
+  const x0 = cx * GCH, y0 = cy * GCH, fogc = FOG[phase], fogs = new Map();
+  for (let s2 = x0 + y0; s2 <= x0 + y0 + 2 * GCH - 2; s2++) for (let x = Math.max(x0, s2 - y0 - GCH + 1); x <= Math.min(x0 + GCH - 1, s2 - y0); x++) {
+    const y = s2 - x, z = hgt(x, y), fog = fogOf(x, y);
+    groundTile(c, x, y, z, inTown(x, y));
+    if (fog > 0) { const k = fog + '/' + (isWater(x, y) ? -.15 : z); if (!fogs.has(k)) fogs.set(k, []); fogs.get(k).push([x, y]); }
+  }
+  // 안개는 칸마다 따로 칠하지 않고, 이 짙기 이상인 칸을 한 모양으로 묶어 옅은 겹부터 차례로 덧칠함 (칸 사이와 짙기 경계에 밝은 실금이 안 생기게)
+  const lv = [...new Set([...fogs.keys()].map(k => +k.split('/')[0]))].sort((a, b) => a - b), e = .015;
+  c.fillStyle = `rgb(${fogc})`;
+  lv.forEach((f, i) => {
+    const prev = i ? lv[i - 1] : 0; c.beginPath();
+    fogs.forEach((list, k) => { const [f2, z] = k.split('/').map(Number); if (f2 < f) return; list.forEach(([x, y]) => [iso(x - e, y - e, z), iso(x + 1 + e, y - e, z), iso(x + 1 + e, y + 1 + e, z), iso(x - e, y + 1 + e, z)].forEach(([a, b], j) => j ? c.lineTo(a, b) : c.moveTo(a, b))); });
+    c.globalAlpha = 1 - (1 - f) / (1 - prev); c.fill('nonzero'); c.globalAlpha = 1;
+  });
+  // 길은 이웃 묶음까지 이어 그린 뒤 이 묶음 칸 둘레(살짝 넓게)로 잘라 이음매가 안 보이게
+  PATHQ = [];
+  for (let y = y0 - 2; y < y0 + GCH + 2; y++) for (let x = x0 - 2; x < x0 + GCH + 2; x++) if (pavedAt(x, y) && !isWater(x, y) && !isWall(x, y) && !(inPlaza(x, y))) PATHQ.push([x, y]);
+  if (PATHQ.length) {
+    const e = .05; c.save(); c.beginPath(); [iso(x0 - e, y0 - e, 0), iso(x0 + GCH + e, y0 - e, 0), iso(x0 + GCH + e, y0 + GCH + e, 0), iso(x0 - e, y0 + GCH + e, 0)].forEach(([a, b], k) => k ? c.lineTo(a, b) : c.moveTo(a, b)); c.closePath(); c.clip();
+    drawPaths(c, fogc); c.restore();
+  }
+  PATHQ = [];
+}
+// 다른 마을 땅: 물결과 용암 틈처럼 움직이는 것만 빼고 구움
+function paintTownChunk(c, cx, cy) {
+  const T = townHere(), x0 = cx * GCH, y0 = cy * GCH;
+  for (let s2 = x0 + y0; s2 <= x0 + y0 + 2 * GCH - 2; s2++) for (let x = Math.max(x0, s2 - y0 - GCH + 1); x <= Math.min(x0 + GCH - 1, s2 - y0); x++) townTile(c, T, x, s2 - x);
+}
+function groundBaked(c, vr, kind = 'v', paint = paintChunk) {
+  if (cam.to || Math.abs(cam.s - gcS) > 1e-6) { gcS = cam.s; gcStill = 0; return false; }
+  if (++gcStill < 3) return false;   // 줌이 멈춘 뒤에 굽기 시작
+  const m = c.getTransform(), sc = m.a, key = [kind, TW, sc.toFixed(4), phase, PAVED.size].join();
+  if (key !== gcKey) { GCACHE.clear(); gcKey = key; }
+  const cw = c.canvas.width, ch = c.canvas.height;
+  let budget = 3;
+  const cx0 = Math.floor(vr.x0 / GCH), cx1 = Math.floor(vr.x1 / GCH), cy0 = Math.floor(vr.y0 / GCH), cy1 = Math.floor(vr.y1 / GCH);
+  for (let s = cx0 + cy0; s <= cx1 + cy1; s++) for (let cx = cx0; cx <= cx1; cx++) {
+    const cy = s - cx; if (cy < cy0 || cy > cy1) continue;
+    const x0 = cx * GCH, y0 = cy * GCH, l = iso(x0, y0 + GCH, 0)[0] - TW * .3, r = iso(x0 + GCH, y0, 0)[0] + TW * .3, t = iso(x0, y0, 0)[1] - ZU * 1.5, b = iso(x0 + GCH, y0 + GCH, 0)[1] + TH * .5;
+    const L0 = Math.floor(sc * l), T0 = Math.floor(sc * t), dx = L0 + Math.round(m.e), dy = T0 + Math.round(m.f), w = Math.ceil(sc * r) - L0, h = Math.ceil(sc * b) - T0;
+    if (dx > cw || dy > ch || dx + w < 0 || dy + h < 0) continue;
+    const k = cx + ',' + cy; let g = GCACHE.get(k);
+    if (!g && budget > 0) {
+      budget--;
+      const cv2 = document.createElement('canvas'); cv2.width = w; cv2.height = h;
+      const g2 = cv2.getContext('2d'); g2.setTransform(sc, 0, 0, sc, -L0, -T0); paint(g2, cx, cy);
+      g = cv2; GCACHE.set(k, g);
+      if (GCACHE.size > 36) GCACHE.delete(GCACHE.keys().next().value);
+    } else if (g) { GCACHE.delete(k); GCACHE.set(k, g); }   // 최근에 쓴 것은 뒤로 (오래 안 쓴 것부터 버림)
+    if (g) { c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(g, dx, dy); c.restore(); }
+    else paint(c, cx, cy);   // 이번 장면에 다 못 구운 묶음은 그대로 그림
+  }
+  return true;
+}
 function drawIsland(c) {
   const ph = phase, night = ph >= 2, fogc = FOG[ph];
   GLOWS = [];
@@ -2211,12 +2268,15 @@ function drawIsland(c) {
   // 물건마다 차지하는 칸(box)과 화면 모양(shape: 반폭 TW, 높이 ZU)
   const add = (box, shape, f, fog) => items.push({ box, shape, f, fog });
   PATHQ = [];
+  const baked = groundBaked(c, vr);   // 땅과 길은 묶음 그림으로 (줌 도중엔 그때그때 그림)
   for (let s2 = vr.x0 + vr.y0; s2 <= vr.x1 + vr.y1; s2++) for (let x = vr.x0; x <= vr.x1; x++) {
     const y = s2 - x; if (y < vr.y0 || y > vr.y1 || !vis(x, y)) continue;
     const z = hgt(x, y), town = inTown(x, y), fog = fogOf(x, y);
-    if (z > 0) prism(c, x, y, 1, 1, 0, z, '#000', '#8a6a48', '#6e5238');
-    groundTile(c, x, y, z, town);
-    if (fog > 0) { c.globalAlpha = fog; tileTop(c, x, y, isWater(x, y) ? -.15 : z, `rgb(${fogc})`); c.globalAlpha = 1; }
+    if (!baked) {
+      if (z > 0) prism(c, x, y, 1, 1, 0, z, '#000', '#8a6a48', '#6e5238');
+      groundTile(c, x, y, z, town);
+      if (fog > 0) { c.globalAlpha = fog; tileTop(c, x, y, isWater(x, y) ? -.15 : z, `rgb(${fogc})`); c.globalAlpha = 1; }
+    }
     const one = { x0: x, y0: y, x1: x + 1, y1: y + 1 };
     if (isWall(x, y) && !(x === GATE[0] && y === GATE[1]) && !(x === FGATE[0] && y === FGATE[1])) {
       const tower = wallTower(x, y) && !isWater(x, y);
@@ -2226,7 +2286,8 @@ function drawIsland(c) {
     if (wildTree(x, y)) { add(one, [.32, 2.2], a => treeSprite(c, x, y, a), fog); items[items.length - 1].alpha = true; }
     if (wildRock(x, y)) add(one, null, () => rockAt(c, x, y), fog);
   }
-  drawPaths(c, fogc);
+  if (!baked) drawPaths(c, fogc);
+  PATHQ = [];
   drawRiver(c, vr, fogc);
   // 누른 곳 표시
   // 여러 칸 넓이(w×d)를 가운데 기준 k배로
@@ -3829,6 +3890,7 @@ function forestArrive() {
 /* ===== 숲 그리기 ===== */
 // 숲 안개: 화면 전체를 덮고 본 칸만 도려낸 뒤 흐리게 얹음 (가장자리가 칸 모양이 아니라 부드럽게)
 const fogC = document.createElement('canvas'), fogX = fogC.getContext('2d');
+const fogB = document.createElement('canvas'), fogBX = fogB.getContext('2d');   // 안개는 4분의 1 크기에서 그리고 흐린 뒤 키워서 덮음 (화면 크기로 흐리면 무거워서)
 // 숲 밤 반딧불이: 본 칸 몇 곳에서 노란 빛이 떠다님 (어둠을 덮은 뒤 화면 좌표로 그림)
 function fireflies(c) {
   ffN = 0; if (phase < 2 || !S.forest || S.forest.road) return;
@@ -3846,10 +3908,11 @@ function fireflies(c) {
 }
 function forestFog(c) {
   const f = S.forest, vr = viewTiles();
-  if (fogC.width !== cv.width || fogC.height !== cv.height) { fogC.width = cv.width; fogC.height = cv.height; }
-  fogX.setTransform(1, 0, 0, 1, 0, 0); fogX.globalCompositeOperation = 'source-over'; fogX.clearRect(0, 0, fogC.width, fogC.height);
-  fogX.fillStyle = '#16251a'; fogX.fillRect(0, 0, fogC.width, fogC.height);
-  fogX.setTransform(DPR * cam.s, 0, 0, DPR * cam.s, DPR * (W / 2 - cam.fx * cam.s), DPR * (H / 2 - cam.fy * cam.s));
+  const q = 4, fw = Math.ceil(cv.width / q), fh = Math.ceil(cv.height / q);
+  if (fogC.width !== fw || fogC.height !== fh) { fogC.width = fogB.width = fw; fogC.height = fogB.height = fh; }
+  fogX.setTransform(1, 0, 0, 1, 0, 0); fogX.globalCompositeOperation = 'source-over'; fogX.clearRect(0, 0, fw, fh);
+  fogX.fillStyle = '#16251a'; fogX.fillRect(0, 0, fw, fh);
+  const k = DPR / q; fogX.setTransform(k * cam.s, 0, 0, k * cam.s, k * (W / 2 - cam.fx * cam.s), k * (H / 2 - cam.fy * cam.s));
   fogX.globalCompositeOperation = 'destination-out'; fogX.fillStyle = '#000'; fogX.beginPath();
   for (let y = vr.y0; y <= vr.y1; y++) for (let x = vr.x0; x <= vr.x1; x++) {
     if (fIn(x, y) ? !f.seen[fI(x, y)] : !(Math.max(-x, x - FW + 1, -y, y - FH + 1) <= 3 && f.seen[fI(Math.max(0, Math.min(FW - 1, x)), Math.max(0, Math.min(FH - 1, y)))])) continue;
@@ -3857,7 +3920,8 @@ function forestFog(c) {
     fogX.moveTo(a[0], a[1] - ZU * 1.6); fogX.lineTo(b[0], b[1] - ZU * 1.6); fogX.lineTo(cc[0], cc[1]); fogX.lineTo(d[0], d[1]); fogX.closePath();   // 위로도 조금 열어 나무 꼭대기가 잘리지 않게
   }
   fogX.fill();
-  c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.filter = `blur(${Math.round(TW * cam.s * DPR * .22)}px)`; c.drawImage(fogC, 0, 0); c.filter = 'none'; c.restore();
+  fogBX.setTransform(1, 0, 0, 1, 0, 0); fogBX.clearRect(0, 0, fw, fh); fogBX.filter = `blur(${Math.max(1, Math.round(TW * cam.s * DPR * .22 / q))}px)`; fogBX.drawImage(fogC, 0, 0); fogBX.filter = 'none';
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.imageSmoothingEnabled = true; c.drawImage(fogB, 0, 0, fw * q, fh * q); c.restore();
 }
 // 숲 작은 지도 (광산과 같은 자리, 화면과 같은 방향)
 function drawForestMap(c) {
@@ -4823,18 +4887,54 @@ function townHouse(c, o, T, sign) {
   const lt = iso(x + o.w - .5, y + o.d - .15, .9); Cc(c, lt[0], lt[1], u * 6, '#ffd27a');
   const p = iso(x + o.w / 2, y + o.d / 2, h + 1.2); label(c, sign, p[0], p[1], Math.max(11, TW * .16), '#f6ecdd', 'rgba(20,14,9,.75)');
 }
+// 다른 마을 땅 한 칸 (움직이지 않는 것만)
+function townTile(c, T, x, y) {
+  const t = tT(x, y), n = H32(x * 92821 + y * 68917);
+  const n2 = H32(x * 7 + y * 53 + 11), lk = S.loc;
+  if (t === 'w') {
+    groundTop(c, x, y, -.1, softGround(['#4f9ed2', '#58a6d8', '#4a96c8'], x, y, n));
+    // 물가 거품 띠와 물속 잔결 (구운 그림이라 매 장면 비용 없음)
+    D4.forEach(([dx, dy]) => { if (tT(x + dx, y + dy) === 'w') return; const a = dx ? [x + (dx > 0 ? .9 : .1), y] : [x, y + (dy > 0 ? .9 : .1)], b = dx ? [a[0], y + 1] : [x + 1, a[1]], p = iso(a[0], a[1], -.1), q = iso(b[0], b[1], -.1); L(c, p[0], p[1], q[0], q[1], 'rgba(255,255,255,.55)', TW * .05); L(c, p[0], p[1] + TH * .06, q[0], q[1] + TH * .06, 'rgba(255,255,255,.22)', TW * .03); });
+    if (n2 < .35) { const q = iso(x + .3 + n * .4, y + .5, -.1); c.strokeStyle = 'rgba(255,255,255,.2)'; c.lineWidth = TW * .02; c.beginPath(); c.moveTo(q[0] - TW * .12, q[1]); c.quadraticCurveTo(q[0], q[1] - TH * .08, q[0] + TW * .12, q[1]); c.stroke(); }
+    else if (n2 > .8) { const q = iso(x + .5, y + .4, -.1); E(c, q[0], q[1], TW * .1, TH * .05, 'rgba(30,80,130,.18)'); }
+    return;
+  }
+  groundTop(c, x, y, 0, softGround(t === 'p' || t === 'x' ? T.path : T.ground, x, y, n));
+  if (t === 's') {   // 마을마다 다른 바닥 결: 눈 더미와 얼음 반짝임, 재 얼룩과 갈라진 금, 모래 물결과 조개
+    const q = iso(x + .5, y + .5, 0);
+    if (lk === 'mtn') {
+      if (n2 < .22) { c.strokeStyle = 'rgba(160,190,225,.45)'; c.lineWidth = TW * .022; c.beginPath(); c.moveTo(q[0] - TW * .2, q[1] + TH * .05); c.quadraticCurveTo(q[0], q[1] - TH * .12, q[0] + TW * .2, q[1] + TH * .05); c.stroke(); E(c, q[0], q[1] - TH * .02, TW * .14, TH * .05, 'rgba(255,255,255,.75)'); }
+      else if (n2 < .3) { [[-.1, 0], [.06, .08]].forEach(([a, b]) => E(c, q[0] + a * TW, q[1] + b * TH, TW * .03, TH * .045, 'rgba(120,140,170,.3)')); }
+      else if (n2 < .36) { E(c, q[0], q[1], TW * .06, TH * .05, '#8a8478'); E(c, q[0] - TW * .02, q[1] - TH * .03, TW * .05, TH * .035, '#f4f8ff'); }
+      else if (n2 < .41) { [[-.05, -.02], [.03, -.05], [.06, .01]].forEach(([a, b]) => L(c, q[0] + a * TW, q[1] + b * TH + TH * .05, q[0] + a * TW * 1.4, q[1] + b * TH - ZU * .18, '#7a9a5a', TW * .018)); }
+      else if (n2 > .9) { const r = TW * .03; L(c, q[0] - r, q[1], q[0] + r, q[1], 'rgba(255,255,255,.95)', TW * .01); L(c, q[0], q[1] - r * .7, q[0], q[1] + r * .7, 'rgba(255,255,255,.95)', TW * .01); }
+    } else if (lk === 'volcano') {
+      if (n2 < .2) E(c, q[0] + (n - .5) * TW * .3, q[1], TW * .2, TH * .12, 'rgba(40,30,28,.22)');
+      else if (n2 < .3) { c.strokeStyle = 'rgba(35,25,22,.45)'; c.lineWidth = TW * .015; c.beginPath(); c.moveTo(q[0] - TW * .18, q[1] - TH * .05); c.lineTo(q[0] - TW * .05, q[1] + TH * .02); c.lineTo(q[0] + TW * .04, q[1] - TH * .04); c.lineTo(q[0] + TW * .16, q[1] + TH * .06); c.moveTo(q[0] - TW * .05, q[1] + TH * .02); c.lineTo(q[0] - TW * .02, q[1] + TH * .14); c.stroke(); }
+      else if (n2 < .38) for (let k = 0; k < 3; k++) { const r = iso(x + .25 + H32(x * 5 + y * 3 + k) * .5, y + .25 + H32(x * 3 + y * 5 + k) * .5, 0); E(c, r[0], r[1], TW * .028, TH * .025, k ? '#4a3c36' : '#6a5a50'); }
+      else if (n2 > .93) { E(c, q[0], q[1], TW * .07, TH * .05, '#3a2c28'); E(c, q[0], q[1] - TH * .01, TW * .035, TH * .022, '#b04a20'); }
+    } else if (lk === 'port') {
+      if (n2 < .13) { c.strokeStyle = 'rgba(170,135,85,.22)'; c.lineWidth = TW * .018; for (let k = 0; k < 2; k++) { const o = (k - .5) * TH * .22; c.beginPath(); c.moveTo(q[0] - TW * .22, q[1] + o); c.bezierCurveTo(q[0] - TW * .08, q[1] + o - TH * .08, q[0] + TW * .05, q[1] + o + TH * .08, q[0] + TW * .22, q[1] + o); c.stroke(); } }
+      else if (n2 > .19 && n2 < .25) { E(c, q[0], q[1], TW * .045, TH * .05, '#f6e6d4'); c.strokeStyle = 'rgba(190,140,110,.7)'; c.lineWidth = TW * .008; for (let k = -1; k <= 1; k++) { c.beginPath(); c.moveTo(q[0], q[1] + TH * .04); c.lineTo(q[0] + k * TW * .03, q[1] - TH * .035); c.stroke(); } }
+      else if (n2 < .35) { const r = TW * .045; c.fillStyle = '#e8875a'; c.beginPath(); for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, rr = k % 2 ? r * .45 : r; c.lineTo(q[0] + Math.cos(a) * rr, q[1] + Math.sin(a) * rr * .6); } c.closePath(); c.fill(); }
+      else if (n2 < .39) { const a = iso(x + .3, y + .45, 0), b = iso(x + .75, y + .6, 0); L(c, a[0], a[1] + TH * .02, b[0], b[1] + TH * .02, 'rgba(80,60,40,.25)', TW * .05); L(c, a[0], a[1], b[0], b[1], '#a88660', TW * .045); L(c, a[0], a[1] - TH * .01, b[0], b[1] - TH * .01, 'rgba(255,240,210,.35)', TW * .012); }
+      else if (n2 > .92) Cc(c, q[0], q[1], TW * .02, ['#f0b8a8', '#cfe3f0'][n * 2 | 0]);
+    }
+  }
+  if (t === 'p' || t === 'x') {   // 돌 깐 길: 둥근 포석 넷과 그 틈
+    const pc = hexRgb(T.path[0]); for (let k = 0; k < 4; k++) { const q = iso(x + .25 + (k % 2) * .5 + (H32(x * 7 + y + k) - .5) * .1, y + .25 + (k >> 1) * .5 + (H32(x + y * 7 + k) - .5) * .1, 0), d = (H32(x * 13 + y * 29 + k) - .5) * 26;
+      E(c, q[0], q[1] + TW * .012, TW * .19, TH * .17, `rgba(0,0,0,.14)`); E(c, q[0], q[1], TW * .18, TH * .16, `rgb(${pc.map(v => Math.max(0, Math.min(255, v + 14 + d | 0))).join(',')})`); E(c, q[0] - TW * .04, q[1] - TH * .04, TW * .08, TH * .05, 'rgba(255,255,255,.12)'); }
+  }
+  if (t === 's' && n > .9 && S.loc !== 'volcano') { const q = iso(x + .5, y + .5, 0); E(c, q[0], q[1], TW * .08, TH * .05, 'rgba(120,110,100,.25)'); }
+}
 function drawTown(c, dt) {
-  const T = townHere(), vr = viewTiles();
+  const T = townHere(), vr = viewTiles(), baked = groundBaked(c, vr, 't' + S.loc, paintTownChunk);
   for (let s2 = vr.x0 + vr.y0; s2 <= vr.x1 + vr.y1; s2++) for (let x = Math.max(vr.x0, s2 - vr.y1); x <= Math.min(vr.x1, s2 - vr.y0); x++) {
     const y = s2 - x, t = tT(x, y), n = H32(x * 92821 + y * 68917);
-    if (t === 'w') { groundTop(c, x, y, -.1, softGround(['#4f9ed2', '#58a6d8', '#4a96c8'], x, y, n)); if (n > .8) { const q = iso(x + .5, y + .5, -.1); E(c, q[0] + Math.sin(tnow * 2 + x) * TW * .05, q[1], TW * .14, TH * .05, 'rgba(255,255,255,.5)'); } continue; }
-    groundTop(c, x, y, 0, softGround(t === 'p' || t === 'x' ? T.path : T.ground, x, y, n));
-    if (t === 'p' || t === 'x') {   // 돌 깐 길: 둥근 포석 넷과 그 틈
-      const pc = hexRgb(T.path[0]); for (let k = 0; k < 4; k++) { const q = iso(x + .25 + (k % 2) * .5 + (H32(x * 7 + y + k) - .5) * .1, y + .25 + (k >> 1) * .5 + (H32(x + y * 7 + k) - .5) * .1, 0), d = (H32(x * 13 + y * 29 + k) - .5) * 26;
-        E(c, q[0], q[1] + TW * .012, TW * .19, TH * .17, `rgba(0,0,0,.14)`); E(c, q[0], q[1], TW * .18, TH * .16, `rgb(${pc.map(v => Math.max(0, Math.min(255, v + 14 + d | 0))).join(',')})`); E(c, q[0] - TW * .04, q[1] - TH * .04, TW * .08, TH * .05, 'rgba(255,255,255,.12)'); }
-    }
-    if (S.loc === 'volcano' && t === 's' && n > .9) { const a = iso(x + .2, y + .4, 0), b = iso(x + .8, y + .6, 0); L(c, a[0], a[1], b[0], b[1], `rgba(255,${120 + 60 * Math.sin(tnow * 3 + x)},40,.8)`, TW * .03); }
-    else if (t === 's' && n > .9) { const q = iso(x + .5, y + .5, 0); E(c, q[0], q[1], TW * .08, TH * .05, 'rgba(120,110,100,.25)'); }
+    if (!baked) townTile(c, T, x, y);
+    // 움직이는 것: 물결과 화산 용암 틈
+    if (t === 'w' && n > .8) { const q = iso(x + .5, y + .5, -.1); E(c, q[0] + Math.sin(tnow * 2 + x) * TW * .05, q[1], TW * .14, TH * .05, 'rgba(255,255,255,.5)'); }
+    else if (S.loc === 'volcano' && t === 's' && n > .9) { const a = iso(x + .2, y + .4, 0), b = iso(x + .8, y + .6, 0); L(c, a[0], a[1], b[0], b[1], `rgba(255,${120 + 60 * Math.sin(tnow * 3 + x)},40,.8)`, TW * .03); }
   }
   const list = [];
   for (let s2 = vr.x0 + vr.y0; s2 <= vr.x1 + vr.y1; s2++) for (let x = Math.max(vr.x0, s2 - vr.y1); x <= Math.min(vr.x1, s2 - vr.y0); x++) {
@@ -6624,13 +6724,18 @@ function frame(ms) {
       sc.setTransform(1, 0, 0, 1, 0, 0); sc.clearRect(0, 0, sw, sh); sc.filter = `blur(${Math.max(1, blur * DPR / 4)}px)`; sc.drawImage(off, 0, 0, sw, sh); sc.filter = 'none';
       ctx.imageSmoothingEnabled = true; ctx.drawImage(sml, 0, 0, off.width, off.height);
     }
-    mc.setTransform(1, 0, 0, 1, 0, 0); mc.globalCompositeOperation = 'source-over'; mc.clearRect(0, 0, msk.width, msk.height); mc.drawImage(off, 0, 0);
-    if (blur) {
-      const g = mc.createLinearGradient(0, 0, 0, msk.height);
-      g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(.26, 'rgba(0,0,0,1)'); g.addColorStop(.7, 'rgba(0,0,0,1)'); g.addColorStop(.92, 'rgba(0,0,0,0)');
-      mc.globalCompositeOperation = 'destination-in'; mc.fillStyle = g; mc.fillRect(0, 0, msk.width, msk.height); mc.globalCompositeOperation = 'source-over';
-    }
-    ctx.drawImage(msk, 0, 0);
+    if (blur) {   // 가운데 또렷한 띠는 바로 옮기고, 흐림으로 넘어가는 위아래 띠만 가림판으로 섞음 (화면 전체를 두 번 옮기지 않게)
+      const w0 = off.width, h0 = off.height, a0 = Math.floor(h0 * .26), a1 = Math.ceil(h0 * .7), a2 = Math.ceil(h0 * .92);
+      ctx.drawImage(off, 0, a0, w0, a1 - a0, 0, a0, w0, a1 - a0);
+      mc.setTransform(1, 0, 0, 1, 0, 0);
+      [[0, a0, 0, 1], [a1, a2, 1, 0]].forEach(([y0, y1, p0, p1]) => {
+        const hh = y1 - y0; if (hh <= 0) return;
+        mc.globalCompositeOperation = 'source-over'; mc.clearRect(0, y0, w0, hh); mc.drawImage(off, 0, y0, w0, hh, 0, y0, w0, hh);
+        const g = mc.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, `rgba(0,0,0,${p0})`); g.addColorStop(1, `rgba(0,0,0,${p1})`);
+        mc.globalCompositeOperation = 'destination-in'; mc.fillStyle = g; mc.fillRect(0, y0, w0, hh); mc.globalCompositeOperation = 'source-over';
+        ctx.drawImage(msk, 0, y0, w0, hh, 0, y0, w0, hh);
+      });
+    } else ctx.drawImage(off, 0, 0);
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0); drawWeather(ctx, dt);
     const v = ctx.createRadialGradient(W / 2, H / 2, H * .3, W / 2, H / 2, H * .85); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(20,10,0,.3)'); R(ctx, 0, 0, W, H, v);
     drawBubble(ctx);
