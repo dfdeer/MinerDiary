@@ -2619,9 +2619,9 @@ function placeMineEvent(L, x, y) {
 const MINER_LINES = ['갱도가 무너져서 길을 잃었어요. 정말 고마워요. 캐 둔 걸 나눠 줄게요.', '등불 기름이 떨어져서 꼼짝 못 하고 있었어요. 이거라도 받아 줘요.', '여기서 사흘을 버텼어요. 은혜는 꼭 갚을게요.'];
 function mineEvent(x, y, t) {
   const D = S.deep; D.dug[dKey(D.L, x, y)] = 'f';
-  if (t === 'W') { const g = 8 + Math.min(12, Math.floor(D.L / 3)); S.energy = Math.min(S.max + 20, S.energy + g); SFX.stairs(); toast(`${ico('ic_water')}지하수 ${PWR}+${g}`); save(); renderHud(); return; }
+  if (t === 'W') { const g = 8 + Math.min(12, Math.floor(D.L / 3)); S.energy = Math.min(S.max + 20, S.energy + g); SFX.drink(); toast(`${ico('ic_water')}지하수 ${PWR}+${g}`); save(); renderHud(); return; }
   const gold = 100 + D.L * 40 + (D.town ? 300 : 0), Z = D.town ? TOWNS[D.town].ores[zoneAt(D.L, x, y)] : ZONES[zoneAt(D.L, x, y)].ores, o = pickFrom(Z, Math.random()), n = 3;
-  S.gold += gold; addItem(o, n); SFX.coin(); save(); renderHud(); renderDock();
+  S.gold += gold; addItem(o, n); SFX.coin(); setTimeout(SFX.thanks, 200); save(); renderHud(); renderDock();
   openSheet('길 잃은 광부', `<p>${MINER_LINES[rnd(MINER_LINES.length)]}</p><div class="feat"><span>${GOLD}+${gold}</span><span><span class="ore ${o}"></span>${ORES[o].name} +${n}</span></div>`);
 }
 function placeLore(L, x, y) {
@@ -3441,8 +3441,14 @@ function applyMem(f, place) {
 // 숲 이벤트 (기획 107번): 그날 숲에 하나쯤 생김. 열린 구역 풀밭, 들머리에서 떨어진 곳
 const F_EVENTS = ['spring', 'traveler', 'fairyring'];
 function placeForestEvent(f, day) {
-  if (f.grove || f.road || f.evDay === day) return; f.evDay = day;
+  if ((f.grove && !f.road) || f.evDay === day) return; f.evDay = day;
   Object.keys(f.it).forEach(k => { if (F_EVENTS.includes(f.it[k])) delete f.it[k]; });   // 지난날 안 쓴 이벤트는 사라지고 그날 것 하나만
+  if (f.road) {   // 처음 걷는 길에는 늘 하나: 샘(산마을 길은 온천)이나 길 잃은 여행자 (기획 110번)
+    const kind = H32(day * 17 + f.road.length) < .5 ? 'spring' : 'traveler', c = [];
+    for (let y = 2; y < FH - 2; y++) for (let x = f.zx + 5; x < f.ex - 4; x++) if (f.t[fI(x, y)] === 'g' && !f.it[x + ',' + y] && Math.abs(x - ROAD_BX) > 3) c.push([x, y]);
+    if (c.length) { const [x, y] = c[Math.floor(H32(day * 59 + 3) * c.length)]; f.it[x + ',' + y] = kind; }
+    return;
+  }
   const r = H32(day * 977 + 13); if (r < .25) return;
   const kind = F_EVENTS[Math.floor(H32(day * 31 + 7) * F_EVENTS.length)], c = [];
   for (let y = 3; y < FH - 3; y++) for (let x = 3; x < FW - 3; x++) { const z = fZone(x); if (f.t[fI(x, y)] === 'g' && !f.it[x + ',' + y] && (z === 0 || (S.forestOpen || {})[z]) && Math.hypot(x - f.ex, y - f.ey) > 10) c.push([x, y]); }
@@ -3450,12 +3456,12 @@ function placeForestEvent(f, day) {
 }
 const TRAVELER_LINES = ['숲에서 길을 잃었는데 덕분에 살았어요. 이거 받아 줘요.', '이 숲은 갈 때마다 모습이 달라요. 길 알려 줘서 고마워요.', '버섯 따러 왔다가 해가 지는 줄도 몰랐네요. 작은 답례예요.'];
 function forestEvent(x, y, what) {
-  const z = fZone(x);
-  if (what === 'spring') { const g = 10 + z * 3; S.energy = Math.min(S.max + 20, S.energy + g); SFX.stairs(); toast(`${ico('ic_water')}맑은 샘 ${PWR}+${g}`); renderHud(); return; }
-  if (what === 'fairyring') { S.ringN = 6; SFX.fanfare(); toast(`${ico('ic_star')}요정 버섯 고리`); return; }
+  const z = S.forest.road ? 1 : fZone(x);
+  if (what === 'spring') { const g = 10 + z * 3; S.energy = Math.min(S.max + 20, S.energy + g); SFX.drink(); toast(`${ico('ic_water')}${S.forest.road === 'mtn' ? '온천' : '맑은 샘'} ${PWR}+${g}`); renderHud(); return; }
+  if (what === 'fairyring') { S.ringN = 6; SFX.sparkle(); toast(`${ico('ic_star')}요정 버섯 고리`); return; }
   if (what === 'traveler') {
     const gold = 80 + z * 120 + rnd(60), pool = ['herb2', 'bloom', 'fairy', 'oldwood', 'truffle'], it = pool[Math.min(pool.length - 1, z + rnd(2))];
-    S.gold += gold; addItem(it, 1); SFX.coin(); renderHud();
+    S.gold += gold; addItem(it, 1); SFX.coin(); setTimeout(SFX.thanks, 200); renderHud();
     openSheet('길 잃은 여행자', `<p>${TRAVELER_LINES[rnd(TRAVELER_LINES.length)]}</p><div class="feat"><span>${GOLD}+${gold}</span><span><span class="ore ${it}"></span>${ORES[it].name} +1</span></div>`);
   }
 }
@@ -3809,7 +3815,8 @@ function gatherAt(c, x, y, what) {
   else if (what === 'fiber') { for (let k = -2; k <= 2; k++) { L(c, k * u * 3, 0, k * u * 6, -u * 22, OUT, u * 3.4); L(c, k * u * 3, 0, k * u * 6, -u * 22, '#d8c46a', u * 1.8); } }
   else if (what === 'sparkle') { blobs(c, [[-u * 12, -u * 10, u * 11], [u * 11, -u * 10, u * 11], [0, -u * 18, u * 13]], '#3f9a46', ink); for (let k = 0; k < 3; k++) { const a = tnow * 2 + k * 2.1, r = .5 + .5 * Math.sin(tnow * 5 + k * 2); c.globalAlpha = r; Cc(c, Math.cos(a) * u * 14, -u * 14 + Math.sin(a) * u * 8, u * 3, '#fff6a8'); } c.globalAlpha = 1; }
   else if (ICONS['ic_o_' + what]) { c.restore(); emo(c, 'ic_o_' + what, q[0], q[1] - TW * .14 + bob, TW * .42); return; }
-  else if (what === 'spring') { const w = .6 + .2 * Math.sin(tnow * 2 + x); blobs(c, [[-u * 22, -u * 4, u * 10], [u * 20, -u * 4, u * 10], [0, -u * 10, u * 10]], '#8f8574', ink); c.beginPath(); c.ellipse(0, -u * 4, u * 20, u * 8, 0, 0, 7); c.fillStyle = `rgba(90,170,220,${w + .2})`; c.fill(); c.lineWidth = ink * .8; c.strokeStyle = OUT; c.stroke(); for (let k = 0; k < 3; k++) { const a = tnow * 1.5 + k * 2.1; Cc(c, Math.cos(a) * u * 10, -u * 4 + Math.sin(a) * u * 3, u * 1.6, 'rgba(255,255,255,.8)'); } }
+  else if (what === 'spring') { const w = .6 + .2 * Math.sin(tnow * 2 + x); blobs(c, [[-u * 22, -u * 4, u * 10], [u * 20, -u * 4, u * 10], [0, -u * 10, u * 10]], '#8f8574', ink); c.beginPath(); c.ellipse(0, -u * 4, u * 20, u * 8, 0, 0, 7); c.fillStyle = `rgba(90,170,220,${w + .2})`; c.fill(); c.lineWidth = ink * .8; c.strokeStyle = OUT; c.stroke(); for (let k = 0; k < 3; k++) { const a = tnow * 1.5 + k * 2.1; Cc(c, Math.cos(a) * u * 10, -u * 4 + Math.sin(a) * u * 3, u * 1.6, 'rgba(255,255,255,.8)'); }
+    if (placeLook() === 'mtn') for (let k = 0; k < 3; k++) { const tt = (tnow * .4 + k / 3) % 1; Cc(c, (k - 1) * u * 8 + Math.sin(tt * 6 + k) * u * 3, -u * 8 - tt * u * 40, u * (6 + tt * 8), `rgba(255,255,255,${.5 * (1 - tt)})`); } }   // 온천 김
   else if (what === 'fairyring') { for (let k = 0; k < 7; k++) { const a = k / 7 * Math.PI * 2, mx = Math.cos(a) * u * 22, my = Math.sin(a) * u * 9 - u * 2, gl = .5 + .5 * Math.sin(tnow * 3 + k); Cc(c, mx, my - u * 6, u * 7 * (.8 + .4 * gl), `rgba(190,255,200,${.25 * gl})`); c.save(); c.translate(mx, my); c.scale(.55, .55); mushAt(c, 0, 0); c.restore(); } }
   else if (what === 'traveler') { c.restore(); chibi(c, q[0], q[1], TW / 44, { who: 'merchant', fx: -1, back: false }); const t = iso(x + .5, y + .5, 2.2); label(c, '여행자', t[0], t[1], Math.max(11, TW * .14), '#f6ecdd', 'rgba(20,14,9,.75)'); return; }
   else if (what === 'chest') { c.translate(0, bob * 0); inkPoly(c, [[-u * 18, -u * 2], [u * 18, -u * 2], [u * 18, -u * 18], [-u * 18, -u * 18]], '#9a6638', ink); inkPoly(c, [[-u * 18, -u * 18], [u * 18, -u * 18], [u * 14, -u * 26], [-u * 14, -u * 26]], '#b47a44', ink); c.fillStyle = '#e9b04f'; c.fillRect(-u * 3, -u * 16, u * 6, u * 7); }
@@ -4441,17 +4448,33 @@ function drawTrip(c, dt) {
   trip.t += dt; if (trip.t >= trip.dur) { endTrip(); return; }
   const [top, bot, gnd] = TRIP_SKY[trip.dest], z = UIZ, gy = H * .66, sp = { walk: 60, cart: 90, donkey: 150, train: 320 }[trip.mode] * z, off = trip.t * sp;
   const g = c.createLinearGradient(0, 0, 0, gy); g.addColorStop(0, top); g.addColorStop(1, bot); R(c, 0, 0, W, gy, g);
-  // 먼 산 (느리게), 가까운 나무 (빠르게)
-  c.fillStyle = 'rgba(90,110,130,.35)'; c.beginPath(); c.moveTo(0, gy);
-  for (let x = 0; x <= W + 40; x += 40) c.lineTo(x, gy - 60 * z - 40 * z * Math.abs(Math.sin((x + off * .2) / 120)));
-  c.lineTo(W, gy); c.closePath(); c.fill();
+  // 해(화산은 붉은 해), 구름, 먼 산 두 겹(느리게), 가까운 나무(빠르게). 가는 곳마다 산 모양이 다름 (기획 110번)
+  const D2 = trip.dest, ridge = (sp2, amp, base, col, cap) => { const pts = []; for (let x = -40; x <= W + 40; x += 20) { const u = (x + off * sp2) / 90; pts.push([x, gy - base * z - amp * z * (Math.abs(Math.sin(u)) * .7 + Math.abs(Math.sin(u * 2.3 + 1)) * .3)]); }
+    c.beginPath(); c.moveTo(-40, gy); pts.forEach(([x, y]) => c.lineTo(x, y)); c.lineTo(W + 40, gy); c.closePath(); c.fillStyle = col; c.fill();
+    if (cap) { c.save(); c.clip(); pts.forEach(([x, y], i) => { if (i % 3 || y > gy - (base + amp * .55) * z) return; E(c, x, y + 6 * z, 18 * z, 7 * z, cap); }); c.restore(); } };
+  { const sx = W * .78, sy = gy * .3, sg = c.createRadialGradient(sx, sy, 2, sx, sy, 70 * z); sg.addColorStop(0, D2 === 'volcano' ? 'rgba(255,170,110,.9)' : 'rgba(255,248,220,.95)'); sg.addColorStop(.35, D2 === 'volcano' ? 'rgba(255,140,90,.35)' : 'rgba(255,240,200,.35)'); sg.addColorStop(1, 'rgba(255,240,200,0)'); Cc(c, sx, sy, 70 * z, sg); Cc(c, sx, sy, 16 * z, D2 === 'volcano' ? '#ffb27a' : '#fff4cc'); }
+  for (let k = 0; k < 4; k++) { const x = ((k * 230 - off * .12 + 40) % (W + 260) + W + 260) % (W + 260) - 130, y = gy * (.18 + (k % 2) * .16); const col = D2 === 'volcano' ? 'rgba(120,100,100,.55)' : 'rgba(255,255,255,.85)'; [[x - 22 * z, y + 4 * z, 14 * z], [x, y - 4 * z, 18 * z], [x + 22 * z, y + 4 * z, 13 * z]].forEach(([u, v, r]) => Cc(c, u, v, r, col)); }
+  if (D2 === 'port') { R(c, 0, gy - 34 * z, W, 34 * z, '#5aa8d8'); for (let k = 0; k < 14; k++) { const x = ((k * 60 - off * .25) % (W + 60) + W + 60) % (W + 60) - 30, y = gy - (8 + (k % 3) * 9) * z; L(c, x, y, x + 14 * z, y, 'rgba(255,255,255,.7)', 2 * z); }
+    const bx = ((W * .3 - off * .15) % (W + 120) + W + 120) % (W + 120) - 60; inkPoly(c, [[bx - 20 * z, gy - 30 * z], [bx + 20 * z, gy - 30 * z], [bx + 14 * z, gy - 20 * z], [bx - 14 * z, gy - 20 * z]], '#a8703a', 1.6); L(c, bx, gy - 30 * z, bx, gy - 58 * z, OUT, 2); inkPoly(c, [[bx + 1, gy - 56 * z], [bx + 1, gy - 34 * z], [bx + 18 * z, gy - 34 * z]], '#f6f0e0', 1.4); }
+  else {
+    ridge(.12, 70, 50, D2 === 'volcano' ? 'rgba(90,60,64,.55)' : D2 === 'mtn' ? 'rgba(130,150,175,.55)' : 'rgba(110,140,160,.4)', D2 === 'mtn' ? 'rgba(250,252,255,.95)' : null);
+    if (D2 === 'volcano') { const vx = ((W * .6 - off * .12) % (W + 300) + W + 300) % (W + 300) - 150; c.beginPath(); c.moveTo(vx - 110 * z, gy); c.lineTo(vx - 22 * z, gy - 150 * z); c.lineTo(vx + 22 * z, gy - 150 * z); c.lineTo(vx + 110 * z, gy); c.closePath(); c.fillStyle = '#5a4044'; c.fill(); L(c, vx - 8 * z, gy - 150 * z, vx - 30 * z, gy - 90 * z, '#ff8a3a', 3 * z);
+      for (let k = 0; k < 5; k++) { const tt = (trip.t * .5 + k * .2) % 1; Cc(c, vx + tt * 40 * z, gy - 160 * z - tt * 80 * z, (12 + tt * 22) * z, `rgba(90,80,80,${.5 * (1 - tt)})`); } }
+    ridge(.3, 40, 18, D2 === 'volcano' ? '#6e5054' : D2 === 'mtn' ? '#a8b8c8' : 'rgba(95,140,95,.75)', D2 === 'mtn' ? '#f4f8fc' : null);
+  }
   R(c, 0, gy, W, H - gy, gnd);
+  // 바닥 무늬: 풀포기(눈 무더기, 재, 조개)가 나무보다 빠르게 지나감
+  R(c, 0, gy + 150 * z, W, H, 'rgba(0,0,0,.06)'); L(c, 0, gy + 150 * z, W, gy + 150 * z, 'rgba(0,0,0,.05)', 3 * z);   // 앞쪽 땅은 조금 짙게
+  for (let k = 0; k < 26; k++) { const x = ((H32(k * 13 + 5) * (W + 80) - off * 1.1) % (W + 80) + W + 80) % (W + 80) - 40, y = gy + (16 + H32(k * 7 + 1) * 230) * z; if (y > H || Math.abs(y - (gy + 46 * z)) < 16 * z) continue;
+    if (D2 === 'mtn') E(c, x, y, 12 * z, 4 * z, 'rgba(255,255,255,.8)'); else if (D2 === 'volcano') { Cc(c, x, y, 2.5 * z, '#4a403c'); if (k % 4 === 0) L(c, x - 8 * z, y + 4 * z, x + 6 * z, y + 2 * z, `rgba(255,130,50,${.5 + .3 * Math.sin(trip.t * 4 + k)})`, 2 * z); } else if (D2 === 'port') Cc(c, x, y, 2.5 * z, k % 2 ? '#f6e6d4' : '#f0b8a8');
+    else P(c, [[x - 6 * z, y], [x - 3 * z, y - 9 * z], [x, y - 1 * z], [x + 3 * z, y - 11 * z], [x + 5 * z, y - 1 * z], [x + 9 * z, y - 7 * z], [x + 9 * z, y]], '#5f9a3e'); }
   for (let k = 0; k < 8; k++) { const x = ((k * 170 - off * .9) % (W + 200) + W + 200) % (W + 200) - 100, y = gy + 4 * z; c.save(); c.translate(x, y); c.scale(z * 1.2, z * 1.2);
     if (trip.dest === 'volcano') { L(c, 0, 0, 0, -50, '#4a3a32', 5); L(c, 0, -30, 12, -42, '#4a3a32', 3); } else { L(c, 0, 0, 0, -26, '#7a5530', 6); Cc(c, 0, -40, 20, trip.dest === 'port' ? '#5fae54' : '#4f9a45'); if (trip.dest === 'mtn') E(c, 0, -52, 14, 6, '#ffffff'); } c.restore(); }
   // 길 (열차면 철길)
   const ry = gy + 46 * z;
   if (trip.mode === 'train') { for (let x = -((off) % (24 * z)); x < W; x += 24 * z) R(c, x, ry - 3 * z, 8 * z, 10 * z, '#7a5530'); L(c, 0, ry, W, ry, '#5a5f68', 3 * z); L(c, 0, ry + 6 * z, W, ry + 6 * z, '#5a5f68', 3 * z); }
-  else { R(c, 0, ry - 10 * z, W, 22 * z, 'rgba(160,130,90,.45)'); }
+  else { R(c, 0, ry - 10 * z, W, 22 * z, D2 === 'mtn' ? 'rgba(200,205,215,.8)' : 'rgba(176,140,96,.75)'); L(c, 0, ry - 10 * z, W, ry - 10 * z, 'rgba(90,70,50,.25)', 2 * z); L(c, 0, ry + 12 * z, W, ry + 12 * z, 'rgba(90,70,50,.25)', 2 * z);
+    for (let x = -((off * 1.2) % (40 * z)); x < W; x += 40 * z) Cc(c, x, ry + (x % 3) * z, 2 * z, 'rgba(110,90,70,.5)'); }
   // 이동수단과 광부
   const cx = W * .45, bob = Math.sin(trip.t * 14) * 2 * z;
   hero.walk += dt * 14; const pFx = hero.fx, pBack = hero.back, pPath = hero.path; hero.fx = 1; hero.back = false; hero.path = trip.mode === 'walk' || trip.mode === 'cart' ? [[0, 0]] : [];
@@ -5070,6 +5093,9 @@ const SFX = {
   tap: () => beep(420, .04, 'sine', .03),
   combo: n => { const f = 523 * Math.pow(2, Math.min(n - 2, 7) / 12 * 2); beep(f, .12, 'triangle', .07); setTimeout(() => beep(f * 1.5, .16, 'triangle', .06), 70); },
   fanfare: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => setTimeout(() => beep(f, i === 5 ? .5 : .14, 'triangle', .09), i * 95)),
+  drink: () => [330, 440, 392, 523].forEach((f, i) => setTimeout(() => beep(f, .09, 'sine', .07, 160), i * 85)),   // 샘물 꼴깍 (기획 110번)
+  sparkle: () => [1568, 1976, 2349, 2637, 3136].forEach((f, i) => setTimeout(() => beep(f, .18, 'sine', .035), i * 55)),   // 요정 버섯 고리 반짝
+  thanks: () => [523, 659, 880].forEach((f, i) => setTimeout(() => beep(f, i === 2 ? .35 : .14, 'triangle', .06), i * 120)),   // 고마워하는 사람
 };
 function buzz(ms) { try { if (!S.mute && navigator.vibrate) navigator.vibrate(ms); } catch (e) { /* 무시 */ } }
 

@@ -1326,6 +1326,13 @@ const shot = process.argv[2];
       S.minE = Math.round(S.dayStart - S.max * .9); S.energy = S.minE; await new Promise(f => setTimeout(f, 300)); r.night = glowN;
       enterForest(); for (let i = 0; i < S.forest.seen.length; i++) S.forest.seen[i] = 1; await new Promise(f => setTimeout(f, 400)); r.ff = ffN; leaveForest(); [S.minE, S.energy] = keep; await new Promise(f => setTimeout(f, 200)); return r; });
     ok(t8.day === 0 && t8.night >= 3 && t8.ff >= 1, `밤 불빛과 반딧불이: 낮엔 없고 밤엔 가로등과 창 불빛, 밤 숲엔 반딧불이 (${JSON.stringify(t8)})`);
+    // 길 이벤트와 새 소리 (기획 110번): 처음 걷는 길마다 샘이나 여행자 하나, 쓰면 사라짐
+    const t9 = await gp.evaluate(() => { closeSheet(); const r = { n: {} }; const keepF = S.forest, keepM = S.forestMain;
+      for (const d of ['mtn', 'volcano', 'port']) { const f = genRoad(d, S.day + 3); f.evDay = null; placeForestEvent(f, S.day + 3); r.n[d] = Object.values(f.it).filter(k => F_EVENTS.includes(k)).length; }
+      S.forest = genRoad('mtn', S.day + 5); S.forest.evDay = null; placeForestEvent(S.forest, S.day + 5); const e = Object.entries(S.forest.it).find(([, k]) => F_EVENTS.includes(k)); const [x, y] = e[0].split(',').map(Number);
+      const e0 = S.energy, g0 = S.gold; gather(x, y); r.used = S.energy > e0 || S.gold > g0; r.gone = !S.forest.it[x + ',' + y]; closeSheet();
+      r.sfx = ['drink', 'sparkle', 'thanks'].every(k => typeof SFX[k] === 'function'); S.forest = keepF; S.forestMain = keepM; return r; });
+    ok(t9.n.mtn === 1 && t9.n.volcano === 1 && t9.n.port === 1 && t9.used && t9.gone && t9.sfx, `길 이벤트: 눈길, 잿빛 고개, 해안길에 하나씩, 쓰면 보상과 사라짐, 샘과 반짝임과 고마움 소리 (${JSON.stringify(t9)})`);
     // 심장 조각 (기획 101번 3단계): 보석 동굴 맨 아래층에 하나, 주우면 다시 안 생김
     const sh = await gp.evaluate(() => { S.shards = {}; enterTown('mtn', 'road'); showTownObj(townObj('tcave')); const bot = 1 - (S.deep.caveN || 1); startDeep(bot, 0, 1); const r = { t: mT(2, 0), top: bot === 0 ? 'Y' : (startDeep(0, 0, 1), mT(2, 0)) }; startDeep(bot, 0, 1); takeShard(2, 0); r.got = !!S.shards.mtn; r.n = shardN(); r.after = mT(2, 0); leaveTownMine(); homeFromTown(); return r; });
     ok(sh.t === 'Y' && (sh.top === 'Y' || sh.top === 'f') && sh.got && sh.n === 1 && sh.after === 'f', `보석 동굴 맨 아래층에 심장 조각, 주우면 1/4 (${JSON.stringify(sh)})`);
