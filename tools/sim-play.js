@@ -101,12 +101,16 @@ const PRI = {
           const p = await page.evaluate(() => { const M = window.MinerDiary, h = M.hero(), hx = Math.round(h.x), hy = Math.round(h.y);
             // 본 바닥에 닿은 바위 가운데 광석 있는 것을 먼저, 가까운 것부터 (시험용 nearRock은 바위를 새로 만들어서 안 씀)
             let best = null, bd = 1e9, ore = null, od = 1e9;
-            for (let y = hy - 12; y <= hy + 12; y++) for (let x = hx - 12; x <= hx + 12; x++) { const c = M.cell(x, y); if (!c.seen || (c.t !== 'r' && c.t !== 'b')) continue;
+            const bad = window.__bad = window.__bad || new Set();   // 눌러도 기력이 안 줄던 칸(못 깨는 단단한 바위 등)은 다시 안 고름
+            for (let y = hy - 12; y <= hy + 12; y++) for (let x = hx - 12; x <= hx + 12; x++) { const c = M.cell(x, y); if (!c.seen || (c.t !== 'r' && c.t !== 'b') || bad.has(S.deep.L + ':' + x + ',' + y)) continue;
               if (![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => { const n = M.cell(x + dx, y + dy); return n.seen && 'fud'.includes(n.t); })) continue;
               const d = Math.abs(x - h.x) + Math.abs(y - h.y); if (c.ore && d < od) { od = d; ore = [x, y]; } if (d < bd) { bd = d; best = [x, y]; } }
             let hole = null, hd = 1e9; for (let y = hy - 20; y <= hy + 20; y++) for (let x = hx - 20; x <= hx + 20; x++) { const c = M.cell(x, y); if (c.seen && c.t === 'd') { const d = Math.abs(x - h.x) + Math.abs(y - h.y); if (d < hd) { hd = d; hole = [x, y]; } } }   // 본 구멍만
-            const tgt = ore || (hole && Math.random() < .5 ? hole : best) || hole; return tgt ? M.cellSpot(tgt[0], tgt[1]) : null; });
-          await tapAt(p); taps++; continue;
+            // 구멍이 보이면 내려가고, 광석은 가끔, 나머지는 탐험. 탐험: 안 본 칸과 맞닿은 본 바닥 가운데 3칸 넘게 떨어진 가까운 곳 (구멍을 찾으러)
+            let fr = null, fd = 1e9; for (let y = hy - 12; y <= hy + 12; y++) for (let x = hx - 12; x <= hx + 12; x++) { const c = M.cell(x, y); if (!c.seen || c.t !== 'f') continue;
+              if (![[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => !M.cell(x + dx, y + dy).seen)) continue; const d = Math.abs(x - h.x) + Math.abs(y - h.y); if (d > 3 && d < fd) { fd = d; fr = [x, y]; } }
+            const tgt = hole || (ore && Math.random() < .4 ? ore : null) || (fr && Math.random() < .7 ? fr : null) || ore || best || fr; window.__tgt = tgt && tgt !== hole && tgt !== fr ? S.deep.L + ':' + tgt[0] + ',' + tgt[1] : null; window.__e0 = S.energy; return tgt ? M.cellSpot(tgt[0], tgt[1]) : null; });
+          await tapAt(p); taps++; await page.evaluate(() => { if (window.__tgt && S.energy === window.__e0) window.__bad.add(window.__tgt); }); continue;
         }
         // 숲: 숲 동굴 퀘스트면 동굴 입구('v')로 (마을 밖에선 퀘스트 막대가 길을 안내하지 않아서)
         if (s.scene === 'forest' && s.q <= 2) { const p = await page.evaluate(() => { const t = S.forest.t, i = t.indexOf('v'); return i < 0 ? null : window.MinerDiary.forestSpot(i % FW, (i / FW) | 0); }); if (p) { await tapAt(p); taps++; continue; } }
