@@ -900,6 +900,23 @@ const shot = process.argv[2];
     await page.evaluate(() => { window.MinerDiary.autoConfirm(true); homeFromTown(); S.energy = S.max; showWorld(); });
     ok(await page.evaluate(() => !sheet.classList.contains('mapbig')), '다음에 지도를 열면 다시 작은 지도');
   }
+  // 그림 다듬기 (기획 112번): 방 안 공기, 구름 그림자(밤과 비엔 없음), 부드러운 땅 색, 깎인 광석 덩어리, 기와 지붕
+  {
+    const d = await page.evaluate(() => {
+      const cv = document.createElement('canvas'); cv.width = 640; cv.height = 400; const c = cv.getContext('2d');
+      const lit = () => { const a = c.getImageData(0, 0, cv.width, cv.height).data; let n = 0; for (let i = 3; i < a.length; i += 4) if (a[i]) n++; return n; };
+      roomAir(c, 400, 3); const air = lit(); c.clearRect(0, 0, 640, 400);
+      const ph = phase, wx = S.wx; let cloudDay, cloudNight, cloudRain;
+      phase = 0; S.wx = ''; cloudShade(c); cloudDay = lit(); c.clearRect(0, 0, 640, 400);
+      phase = 3; cloudShade(c); cloudNight = lit(); phase = 0; S.wx = 'rain'; cloudShade(c); cloudRain = lit(); phase = ph; S.wx = wx; c.clearRect(0, 0, 640, 400);
+      const rgb = s => s.match(/\d+/g).map(Number), pal = ['#7fbf5a', '#6fae4f', '#5f9c45'];
+      let jump = 0; for (let x = 0; x < 30; x++) { const a = rgb(softGround(pal, x, 5, H32(x))), b = rgb(softGround(pal, x + 1, 5, H32(x + 1))); jump = Math.max(jump, ...a.map((v, k) => Math.abs(v - b[k]))); }
+      nugget(c, 100, 100, 12, '#e0a050', 7); const ore = lit();
+      return { air, cloudDay, cloudNight, cloudRain, jump, ore, roof: typeof roofTiles === 'function' };
+    });
+    ok(d.air > 1000 && d.cloudDay > 1000 && d.cloudNight === 0 && d.cloudRain === 0, `건물 안 장면에 먼지와 어스름, 낮 마을엔 구름 그림자이고 밤과 비엔 없음 (${d.air}, ${d.cloudDay}, ${d.cloudNight}, ${d.cloudRain})`);
+    ok(d.jump <= 12 && d.ore > 100 && d.roof, `땅 색은 이웃 칸과 부드럽게 이어지고(최대 차 ${d.jump}) 광석은 깎인 덩어리로 그려짐`);
+  }
   ok(await page.locator('#sheet [data-a="walk"][data-o="port"]').count() === 1 && await page.locator('#sheet [data-a="walk"][data-o="volcano"]').count() === 1, '화산 기슭 마을에 가 보면 항구 마을도 지도에 생김');
   await page.evaluate(() => { S.carry = { crystalGem: 2 }; S.visited.port = 1; showWorld(); });
   await page.click('#sheet [data-a="travel"][data-o="port"]');
