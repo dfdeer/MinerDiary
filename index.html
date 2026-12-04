@@ -386,7 +386,7 @@ OBJ.forEach(o => {
   }
 });
 // 소품 (장식, 지나갈 수 없음)
-const PROPS = [[17, 9, 'bench'], [24, 10, 'bench'], [16, 15, 'well'], [28, 24, 'barrel'], [10, 24, 'barrel'], [29, 30, 'hay'], [12, 28, 'hay']];
+const PROPS = [[17, 9, 'bench'], [24, 10, 'bench'], [16, 15, 'well'], [28, 24, 'barrel'], [10, 24, 'barrel'], [29, 30, 'hay'], [12, 28, 'hay'], [19, 10, 'planter'], [22, 10, 'planter'], [18, 14, 'planter'], [22, 14, 'planter']];   // 광장 모서리 꽃 화분 (기획 115번)
 const propAtXY = (x, y) => PROPS.some(([a, b]) => a === x && b === y);
 // 나무: 서쪽 숲은 빽빽하게, 성벽 가까운 가장자리는 드문드문. 마을 안쪽(건물과 길 둘레)은 비움
 const DECO_TREES = [];
@@ -1853,16 +1853,39 @@ function drawBuilding(c, o, night) {
       signBoard(c, o, z, 2.2, 1);
       break;
     }
-    case 'museum': {  // 박물관: 계단, 흰 기둥, 삼각 박공
-      prism(c, x0, y0, o.w, o.d, z, .25, '#e6e0d4', '#cfc9bd', '#b3ad a2'.replace(' ', ''));
+    case 'museum': {  // 박물관 (기획 115번): 두 단 돌 기단, 정문 계단, 흰 기둥 사이 깃발, 청동빛 지붕, 박공 속 금 메달, 앞마당 수정 받침과 화분
+      prism(c, x0, y0, o.w, o.d, z, .25, '#e6e0d4', '#cfc9bd', '#b3ada2');
       prism(c, x0 + .2, y0 + .2, o.w - .4, o.d - .4, z + .25, .2, '#ece6da', '#d8d2c6', '#bcb6aa');
+      for (let k = 0; k < 3; k++) prism(c, x1 - .02, o.door[1] - .25, .14 + (2 - k) * .12, 1.5, z + k * .15, .15, '#f2ede3', '#ddd7cb', '#c4beb2');   // 정문 계단
       const zb = z + .45, h = 2.0 * g;
-      prism(c, x0 + .55, y0 + .55, o.w - 1.1, o.d - 1.1, zb, h, '#cfc8ba', '#bdb6a8', '#a19a8d');
-      for (let k = 0; k < 6; k++) prism(c, x0 + .3 + k * .62, y1 - .48, .16, .16, zb, h, '#f4f0e8', '#e6e0d4', '#c9c3b7');
-      for (let k = 0; k < 5; k++) prism(c, x1 - .48, y0 + .3 + k * .72, .16, .16, zb, h, '#f4f0e8', '#e6e0d4', '#c9c3b7');
+      prism(c, x0 + .55, y0 + .55, o.w - 1.1, o.d - 1.1, zb, h, '#e0d6c2', '#d2c8b4', '#b8ae9a');
+      // 안쪽 벽: 정문(오른쪽 면)과 높은 창, 왼쪽 면의 걸린 깃발
+      if (g > .4) {
+        const fx = x1 - .55 + .003, dy0 = o.door[1] + .1, dy1 = o.door[1] + .9;
+        faceR(c, fx, dy0 - .06, dy1 + .06, zb, zb + h * .62, '#a08a62'); faceR(c, fx + .002, dy0, dy1, zb, zb + h * .56, '#6a4228');
+        { const m1 = iso(fx, (dy0 + dy1) / 2, zb), m2 = iso(fx, (dy0 + dy1) / 2, zb + h * .56); L(c, m1[0], m1[1], m2[0], m2[1], 'rgba(0,0,0,.35)', Math.max(1, TW * .014)); const k1 = iso(fx, (dy0 + dy1) / 2 - .08, zb + h * .28), k2 = iso(fx, (dy0 + dy1) / 2 + .08, zb + h * .28); Cc(c, k1[0], k1[1], TW * .022, '#f2c94c'); Cc(c, k2[0], k2[1], TW * .022, '#f2c94c'); }
+        [y0 + .8, y1 - 1.05].forEach(wy => { faceR(c, fx, wy, wy + .3, zb + h * .3, zb + h * .72, night ? '#ffe2a0' : '#4a5a70'); const t2 = iso(fx, wy + .15, zb + h * .72); E(c, t2[0], t2[1], TW * .06, TH * .05, night ? '#ffe2a0' : '#4a5a70'); });
+        const ly = y1 - .55 + .003, cols = ['#c8463a', '#3f6fb5', '#c8463a', '#3f6fb5', '#c8463a'];
+        for (let k = 0; k < 5; k++) { const bx = x0 + .7 + k * .6, top = zb + h * .9, bot = zb + h * .38; P(c, [iso(bx, ly, top), iso(bx + .26, ly, top), iso(bx + .26, ly, bot + .1), iso(bx + .13, ly, bot), iso(bx, ly, bot + .1)], cols[k]); const em = iso(bx + .13, ly, (top + bot) / 2 + .05); Cc(c, em[0], em[1], TW * .028, '#f2c94c'); }
+        if (night) { const q2 = iso(fx, (dy0 + dy1) / 2, zb + h * .3); GLOWS.push([q2[0], q2[1], TW * 1.2]); }
+      }
+      // 기둥: 받침돌과 머리돌, 세로 홈
+      const column = (cx, cy) => { prism(c, cx - .03, cy - .03, .22, .22, zb, .1, '#f6f2ea', '#e2dcd0', '#c6c0b4'); prism(c, cx, cy, .16, .16, zb + .1, h - .2, '#f4f0e8', '#ece6da', '#cfc9bd'); const a1 = iso(cx + .08, cy + .16, zb + .14), a2 = iso(cx + .08, cy + .16, zb + h - .14); L(c, a1[0], a1[1], a2[0], a2[1], 'rgba(150,140,125,.45)', Math.max(1, TW * .01)); prism(c, cx - .04, cy - .04, .24, .24, zb + h - .1, .1, '#f6f2ea', '#e2dcd0', '#c6c0b4'); };
+      for (let k = 0; k < 6; k++) column(x0 + .3 + k * .62, y1 - .48);
+      for (let k = 0; k < 5; k++) column(x1 - .48, y0 + .3 + k * .72);
       if (g > .6) {
-        prism(c, x0 + .2, y0 + .2, o.w - .4, o.d - .4, zb + h, .3, '#ece6da', '#ddd7cb', '#c2bcb0');
-        gable(c, x0 + .2, y0 + .2, x1 - .2, y1 - .2, zb + h + .3, 1.0 * g, '#9a948a', '#efe9dd');
+        prism(c, x0 + .2, y0 + .2, o.w - .4, o.d - .4, zb + h, .3, '#f2ece0', '#e4ddcf', '#c8c1b3');
+        { const fz = zb + h + .15, lw = Math.max(1, TW * .012); faceL(c, x0 + .2, x1 - .2, y1 - .2 + .003, fz - .03, fz + .03, '#c9a24a'); faceR(c, x1 - .2 + .003, y0 + .2, y1 - .2, fz - .03, fz + .03, '#b38e3e'); for (let k = 0; k < 14; k++) { const d1 = iso(x0 + .3 + k * .25, y1 - .2, fz + .09); Cc(c, d1[0], d1[1], lw * .9, 'rgba(150,135,110,.7)'); } }
+        gable(c, x0 + .2, y0 + .2, x1 - .2, y1 - .2, zb + h + .3, 1.0 * g, '#5f9a8a', '#f2ece0');
+        // 박공 속 금 메달 (환기창 자리를 덮음)
+        const md = iso(x1 - .2, mid(y0, y1), zb + h + .3 + .42 * g), r = TW * .13; E(c, md[0], md[1], r * .75 + 2, r + 2, OUT); E(c, md[0], md[1], r * .75, r, '#f2c94c'); E(c, md[0], md[1], r * .45, r * .6, '#d8a830'); emo(c, 'ic_o_gold', md[0], md[1], r * .9);
+        const ap = iso(x1 - .2, mid(y0, y1), zb + h + .3 + 1.0 * g); Cc(c, ap[0], ap[1] - TW * .04, TW * .05, '#f2c94c');
+      }
+      // 앞마당: 받침 위 큰 수정과 둥근 화분 둘
+      if (g > .8) {
+        const st = [x1 + .45, y1 - .5]; prism(c, st[0] - .2, st[1] - .2, .4, .4, z, .5, '#ece6da', '#d8d2c6', '#bcb6aa');
+        const sp = iso(st[0], st[1], z + .5), u = TW / 100; { const r = u * 13, ink2 = Math.max(1.2, TW * .018), tw = Math.sin(tnow * 1.5) * .2; inkPoly(c, [[sp[0], sp[1] - r * 3.2], [sp[0] + r, sp[1] - r * 1.6], [sp[0] + r * .7, sp[1] - r * .2], [sp[0] - r * .7, sp[1] - r * .2], [sp[0] - r, sp[1] - r * 1.6]], '#5fd6ef', ink2); inkPoly(c, [[sp[0], sp[1] - r * 3.2], [sp[0] + r * (.35 + tw), sp[1] - r * 1.6], [sp[0], sp[1] - r * .2]], '#c9f6ff', 0); Cc(c, sp[0] - r * .45, sp[1] - r * 2, u * 2, '#fff'); }   // 받침 위 큰 수정
+        [[x1 + .35, o.door[1] - .45], [x1 + .35, o.door[1] + 1.45]].forEach(([a, b]) => { const pq = iso(a, b, z); E(c, pq[0], pq[1] - u * 4, u * 9 + 1.5, u * 5 + 1.5, OUT); E(c, pq[0], pq[1] - u * 4, u * 9, u * 5, '#c88a5a'); blobs(c, [[pq[0], pq[1] - u * 16, u * 11], [pq[0] - u * 4, pq[1] - u * 24, u * 7]], '#5fae5a', Math.max(1.2, TW * .016)); });
       }
       signBoard(c, o, zb, 1.5 * g, 1);
       break;
@@ -1966,11 +1989,22 @@ function drawObj(c, o, night) {
   switch (o.kind) {
     case 'npc': { const p = iso(x + .5, y + .5, z0); person(c, p[0], p[1], TW / 44, o.shirt, false, 0, false, true); break; }
     case 'wagon': {
-      prism(c, x + .1, y + .2, .8, .6, z0 + .25, .35, '#a8784a', '#8a5a32', '#6d4626');
-      const a = iso(x + .1, y + .8, z0 + .6), b = iso(x + .9, y + .8, z0 + .6), cc = iso(x + .9, y + .2, z0 + .6), top = iso(x + .5, y + .5, z0 + 1.45);
-      P(c, [a, b, [top[0] + TW * .18, top[1]], [top[0] - TW * .24, top[1] + ZU * .2]], '#efe4cc'); P(c, [b, cc, [top[0] + TW * .34, top[1] - ZU * .2], [top[0] + TW * .18, top[1]]], '#d6c8ab');
-      const w1 = iso(x + .25, y + .85, z0 + .15), w2 = iso(x + .8, y + .85, z0 + .15);
-      Cc(c, w1[0], w1[1], TW * .11, '#3a2a1a'); Cc(c, w2[0], w2[1], TW * .11, '#3a2a1a');
+      // 떠돌이 상인 수레 (기획 115번): 판자 짐칸, 줄무늬 둥근 덮개, 바큇살 바퀴, 뒤에 실은 상자와 자루, 매단 등불
+      const p0 = INK; INK = Math.max(1.2, TW * .018); const u = TW / 100, ink = INK;
+      crate(c, x + .62, y - .05, z0, .3, .28); barrel(c, x + .2, y + .05, z0, .12, .34, '#9a6a3a');
+      prism(c, x + .1, y + .2, .8, .6, z0 + .25, .35, '#b8864f', '#9a6a3a', '#7a5030');
+      for (let k = 1; k < 3; k++) { faceL(c, x + .1, x + .9, y + .8 + .003, z0 + .25 + k * .117 - .008, z0 + .25 + k * .117 + .004, 'rgba(70,40,15,.4)'); faceR(c, x + .9 + .003, y + .2, y + .8, z0 + .25 + k * .117 - .008, z0 + .25 + k * .117 + .004, 'rgba(60,35,12,.4)'); }
+      INK = p0;
+      // 둥근 덮개: 짐칸 위 반원 기둥을 띠 여섯으로
+      const arch = (yy, t) => { const r = .42, a2 = Math.PI * t; return iso(x + .5 - Math.cos(a2) * r, yy, z0 + .6 + Math.sin(a2) * r * 1.4); };
+      for (let k = 0; k < 6; k++) { const t0 = k / 6, t1 = (k + 1) / 6, q = [arch(y + .22, t0), arch(y + .22, t1), arch(y + .78, t1), arch(y + .78, t0)]; P(c, q, k % 2 ? '#f4ead6' : '#d8564a'); }
+      { c.beginPath(); for (let k = 0; k <= 12; k++) { const q = arch(y + .78, k / 12); k ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]); } c.closePath(); c.fillStyle = '#f0e2c4'; c.fill(); c.strokeStyle = OUT; c.lineWidth = ink; c.stroke();
+        const ins = iso(x + .5, y + .78, z0 + .78); E(c, ins[0], ins[1], TW * .18, TW * .1, '#5a3a22'); [[-.08, '#f2c230'], [.06, '#5fd6ef'], [-.01, '#e0405a']].forEach(([d, col], j) => Cc(c, ins[0] + d * TW, ins[1] + TW * .03 - j * TW * .015, TW * .035, col)); }
+      [.22, .5, .78].forEach(yy => { c.beginPath(); for (let k = 0; k <= 12; k++) { const q = arch(yy, k / 12); k ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]); } c.strokeStyle = 'rgba(90,50,30,.6)'; c.lineWidth = Math.max(1, TW * .014); c.stroke(); });
+      // 바큇살 바퀴
+      [[x + .25, y + .82], [x + .78, y + .82]].forEach(([a2, b2], j) => { const w = iso(a2, b2, z0 + .17), r = TW * .12; Cc(c, w[0], w[1], r + ink, OUT); Cc(c, w[0], w[1], r, '#8a5a32'); Cc(c, w[0], w[1], r * .72, '#c9a070'); for (let k = 0; k < 6; k++) { const an = k / 6 * Math.PI + j; L(c, w[0] - Math.cos(an) * r * .75, w[1] - Math.sin(an) * r * .75, w[0] + Math.cos(an) * r * .75, w[1] + Math.sin(an) * r * .75, '#6d4626', Math.max(1, TW * .016)); } Cc(c, w[0], w[1], r * .2, '#4a3020'); });
+      // 매단 등불
+      { const h1 = iso(x + .92, y + .2, z0 + 1.0), sw = Math.sin(tnow * 1.8) * u * 1.5; L(c, h1[0], h1[1], h1[0] + u * 6, h1[1], '#5a3a22', u * 2); L(c, h1[0] + u * 6, h1[1], h1[0] + u * 6 + sw, h1[1] + u * 8, '#5a3a22', u * 1.2); const lb = [h1[0] + u * 6 + sw, h1[1] + u * 14]; inkPoly(c, [[lb[0] - u * 4, lb[1] - u * 6], [lb[0] + u * 4, lb[1] - u * 6], [lb[0] + u * 5, lb[1] + u * 5], [lb[0] - u * 5, lb[1] + u * 5]], night ? '#ffe08a' : '#f6d890', ink * .7); if (night) GLOWS.push([lb[0], lb[1], TW * 1.1]); }
       const p = iso(x - .05, y + .95, z0); person(c, p[0], p[1], TW / 50, '#3f6f5a', false, 0);
       const s = TW * .36, sp = iso(x + .5, y + .5, z0 + 2.1); c.fillStyle = 'rgba(40,26,14,.92)'; c.beginPath(); c.roundRect(sp[0] - s / 2, sp[1] - s / 2, s, s, s * .22); c.fill(); c.strokeStyle = '#e9b04f'; c.lineWidth = 1.5; c.stroke(); emo(c, 'ic_gold', sp[0], sp[1] + 1, (s * .66) * 1.3);
       break;
@@ -1986,7 +2020,7 @@ function drawObj(c, o, night) {
     }
     case 'field': {
       for (let gx = o.gx; gx < o.gx + o.w; gx++) for (let gy = o.gy; gy < o.gy + o.d; gy++) {
-        if (o.grow > .05) { for (let k = 0; k < 3; k++) { const a = iso(gx + .15, gy + .2 + k * .28, 0), b = iso(gx + .85, gy + .2 + k * .28, 0); L(c, a[0], a[1], b[0], b[1], '#6b4a2c', TW * .1); } }
+        if (o.grow > .05) { for (let k = 0; k < 3; k++) { const a = iso(gx + .1, gy + .2 + k * .28, 0), b = iso(gx + .9, gy + .2 + k * .28, 0); L(c, a[0], a[1], b[0], b[1], '#6b4a2c', TW * .1); L(c, a[0], a[1] - TW * .018, b[0], b[1] - TW * .018, 'rgba(160,120,80,.35)', TW * .03); } }
         else for (let k = 0; k < 4; k++) { const p = iso(gx + .2 + H32(gx * 5 + k + gy) * .6, gy + .2 + H32(k * 7 + gx * gy) * .6, 0); P(c, [[p[0] - TW * .05, p[1]], [p[0], p[1] - ZU * .6], [p[0] + TW * .05, p[1]]], '#5d7a3a'); }
       }
       // 낮은 울타리 (뒤쪽 두 변)
@@ -1994,6 +2028,17 @@ function drawObj(c, o, night) {
       for (let k = 0; k <= o.w; k++) { const q = iso(o.gx + k, o.gy, 0); L(c, q[0], q[1], q[0], q[1] - ZU * .4, '#8a6a44', TW * .04); }
       for (let k = 1; k <= o.d; k++) { const q = iso(o.gx, o.gy + k, 0); L(c, q[0], q[1], q[0], q[1] - ZU * .4, '#8a6a44', TW * .04); }
       { const a = iso(o.gx + o.w, o.gy, .3), b = iso(o.gx, o.gy, .3), d = iso(o.gx, o.gy + o.d, .3); L(c, a[0], a[1], b[0], b[1], '#9c7a50', TW * .03); L(c, b[0], b[1], d[0], d[1], '#9c7a50', TW * .03); }
+      if (o.done && o.id === 'field') {   // 허수아비 (기획 115번): 밭 뒤쪽, 밀짚모자와 누더기 옷, 바람에 흔들림
+        const q = iso(o.gx + o.w - .7, o.gy + .35, 0), u = TW / 100, ink = Math.max(1.2, TW * .018), sw = Math.sin(tnow * 1.6) * u * 1.5;
+        E(c, q[0] + u * 4, q[1] + u * 2, u * 14, u * 5, 'rgba(0,0,0,.18)');
+        L(c, q[0], q[1], q[0] + sw * .3, q[1] - u * 62, OUT, u * 6); L(c, q[0], q[1], q[0] + sw * .3, q[1] - u * 62, '#8a5a32', u * 3.5);
+        const cx = q[0] + sw, cy = q[1] - u * 46; L(c, cx - u * 24, cy - u * 2, cx + u * 24, cy + u * 2, OUT, u * 5.5); L(c, cx - u * 24, cy - u * 2, cx + u * 24, cy + u * 2, '#8a5a32', u * 3);
+        inkPoly(c, [[cx - u * 13, cy - u * 4], [cx + u * 13, cy - u * 2], [cx + u * 15, cy + u * 22], [cx + u * 6, cy + u * 18], [cx - u * 2, cy + u * 24], [cx - u * 11, cy + u * 19], [cx - u * 15, cy + u * 22]], '#5a8ac8', ink);
+        inkPoly(c, [[cx - u * 4, cy + u * 4], [cx + u * 4, cy + u * 4], [cx + u * 4, cy + u * 11], [cx - u * 4, cy + u * 11]], '#e0805a', ink * .6);
+        [[-24, -2], [24, 2]].forEach(([dx, dy]) => { inkPoly(c, [[cx + dx * u, cy + dy * u - u * 3], [cx + dx * u + Math.sign(dx) * u * 6, cy + dy * u + u * 4], [cx + dx * u, cy + dy * u + u * 3]], '#e6c06a', ink * .5); });
+        Cc(c, cx, cy - u * 12, u * 10 + ink, OUT); Cc(c, cx, cy - u * 12, u * 10, '#e8d4a8'); Cc(c, cx - u * 3.5, cy - u * 13, u * 1.5, OUT); Cc(c, cx + u * 3.5, cy - u * 13, u * 1.5, OUT); L(c, cx - u * 3, cy - u * 8, cx + u * 3, cy - u * 8, OUT, u * 1.4);
+        inkPoly(c, [[cx - u * 17, cy - u * 18], [cx + u * 17, cy - u * 18], [cx + u * 9, cy - u * 22], [cx + u * 5, cy - u * 31], [cx - u * 5, cy - u * 31], [cx - u * 9, cy - u * 22]], '#e6c06a', ink); L(c, cx - u * 9, cy - u * 22, cx + u * 9, cy - u * 22, '#c8463a', u * 2.4);
+      }
       break;
     }
     case 'fgate': case 'gate': {
@@ -2060,6 +2105,17 @@ function propAt(c, x, y, kind, night) {
     const lp = (p2, q, t) => [p2[0] + (q[0] - p2[0]) * t, p2[1] + (q[1] - p2[1]) * t];
     [[e, d], [d, cc]].forEach(([a2, b3]) => { for (let k = 1; k < 4; k++) { const t = k / 4, u1 = lp(a2, ap, t), u2 = lp(b3, ap, t); L(c, u1[0], u1[1], u2[0], u2[1], 'rgba(0,0,0,.2)', lw); } L(c, a2[0], a2[1] + lw, b3[0], b3[1] + lw, 'rgba(0,0,0,.3)', lw * 2); });
     L(c, d[0], d[1], ap[0], ap[1], '#c46a55', Math.max(1.5, TW * .025));
+  } else if (kind === 'planter') {   // 돌 화분: 낮은 돌 테두리, 흙, 작은 나무와 둘레 꽃
+    const p0 = INK; INK = Math.max(1.2, TW * .018);
+    prism(c, x + .14, y + .14, .72, .72, z, .32, '#d8d0c2', '#c2baac', '#a69e90'); prism(c, x + .1, y + .1, .8, .8, z + .32, .07, '#e6dfd2', '#cfc8ba', '#b4ad9f');
+    P(c, [iso(x + .18, y + .18, z + .39), iso(x + .82, y + .18, z + .39), iso(x + .82, y + .82, z + .39), iso(x + .18, y + .82, z + .39)], '#6a4a30');
+    INK = p0;
+    const t = iso(x + .5, y + .5, z + .39), u = TW / 100, ink = Math.max(1.2, TW * .018);
+    L(c, t[0], t[1], t[0], t[1] - u * 22, OUT, u * 5); L(c, t[0], t[1], t[0], t[1] - u * 22, '#7a4a28', u * 3);
+    blobs(c, [[t[0], t[1] - u * 34, u * 15], [t[0] - u * 10, t[1] - u * 26, u * 10], [t[0] + u * 10, t[1] - u * 27, u * 10]], '#5fae5a', ink);
+    Cc(c, t[0] - u * 4, t[1] - u * 38, u * 5, 'rgba(255,255,255,.25)');
+    const fc = ['#f08aa0', '#f2c230', '#b9a2e8', '#ffffff'];
+    for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2, f = iso(x + .5 + Math.cos(a) * .25, y + .5 + Math.sin(a) * .25, z + .39); Cc(c, f[0], f[1] - u * 3, u * 4.2, '#4f8a3a'); Cc(c, f[0], f[1] - u * 5, u * 3.2, fc[(k + x) % 4]); Cc(c, f[0], f[1] - u * 5, u * 1.2, '#f6d070'); }
   } else if (kind === 'hay') {
     // 짚더미 (기획 93번): 둥근 언덕 모양으로 쌓은 짚과 위에서 흘러내린 짚 결
     const b = iso(x + .5, y + .5, z), rx = .4 * TW / Math.SQRT2, ry = .4 * TH / Math.SQRT2, hh = ZU * .85, lw = Math.max(1.4, TW * .02);
@@ -4689,6 +4745,8 @@ function takeShard(x, y) {
   SFX.fanfare(); questEvent(); toast(`${ico('ic_star')}심장 조각 ${shardN()}/4`); save(); renderHud();
 }
 const townDoor = o => [o.gx + 1, o.gy + o.d];
+// 다른 마을 빈 터에 놓는 소품 넷 (기획 115번): 마을마다 다른 것
+const TOWN_PROPS = [[15, 7], [7, 7], [13, 11], [4, 11]];
 const TOWNS = {
   mtn: {
     n: '눈 덮인 산마을', short: '산마을', mine: '산', cost: 25, off: 1, at: [245, 38], music: 'night', sky: '#c8d4de', fx: 'snow',
@@ -4951,10 +5009,11 @@ const tT = (x, y) => {
   const e = Math.min(x, y, TWW - 1 - x, TWH - 1 - y), n = H32(x * 3571 + y * 7919 + 77);
   if (e < 1 + n * 1.6 && !(y === 9 && x > 14)) return S.loc === 'volcano' ? (n < .5 ? 'r' : 't') : n < .7 ? 't' : 'r';
   if (y === 9 || (x === 10 && y >= 7 && y <= 10) || (x === 5 && y >= 7 && y <= 9) || (x === 13 && y >= 6 && y <= 9)) return 'p';
+  if (TOWN_PROPS.some(([a, b]) => a === x && b === y)) return 'd';   // 마을 소품 (기획 115번)
   if (n > .96) return 't';
   return 's';
 };
-const townBlocked = (x, y) => { const t = tT(x, y); return t === 't' || t === 'r' || t === 'b' || t === 'o' || t === 'w'; };
+const townBlocked = (x, y) => { const t = tT(x, y); return t === 't' || t === 'r' || t === 'b' || t === 'o' || t === 'w' || t === 'd'; };
 function townGo(o) {   // 그 물체 문 앞까지 걸어가서 창을 엶
   const dr = townDoor(o), path = bfs(Math.round(hero.x), Math.round(hero.y), (a, b) => a === dr[0] && b === dr[1]);
   mark(o.gx, o.gy, '233,176,79', o.w, o.d);
@@ -5005,6 +5064,7 @@ function townStall(c, o, T) {
   const x0 = o.gx, y0 = o.gy, z = .08, ore = { mtn: 'silver', volcano: 'gold', port: 'pearl' }[S.loc] || 'iron';
   prism(c, x0 + .05, y0 + .05, o.w - .1, o.d - .1, 0, z, '#cdbfa6', '#b0a28a', '#948670');
   const sx = x0 + .5, sy = y0 + .15, awn = T.roof[1];
+  { const p0 = INK; INK = Math.max(1.2, TW * .018); crate(c, x0 + .1, y0 + .25, z, .32, .3); crate(c, x0 + .14, y0 + .25, z + .3, .26, .24); barrel(c, x0 + o.w - .22, y0 + .4, z, .13, .38, '#9a6a3a'); INK = p0; }   // 뒤쪽 상자와 통 (기획 115번)
   const pv = iso(sx + 1, sy + .55, z); chibi(c, pv[0], pv[1], TW / 36, { who: 'merchant', fx: 1, back: false });
   prism(c, sx, sy + 1, 2, .45, z, .34, '#b08655', '#8a6a44', '#6d5030');
   [0, 1].forEach(k => { const b = iso(sx + .35 + k * .9, sy + 1.2, z + .34); E(c, b[0], b[1] - TW * .04, TW * .16, TW * .07, '#7a5530'); emo(c, 'ic_o_' + (k ? 'coal' : ore), b[0], b[1] - TW * .1, TW * .16); });
@@ -5012,6 +5072,100 @@ function townStall(c, o, T) {
   for (let k = 0; k < 6; k++) P(c, [iso(sx + k / 3, sy, z + 3), iso(sx + k / 3 + 1 / 3, sy, z + 3), iso(sx + k / 3 + 1 / 3, sy + .8, z + 2.75), iso(sx + k / 3, sy + .8, z + 2.75)], k % 2 ? '#f4efe6' : awn);
   for (let k = 0; k < 12; k++) { const q = iso(sx + k / 6 + 1 / 12, sy + .8, z + 2.75); Cc(c, q[0], q[1] + TW * .02, TW * .04, k % 2 ? '#f4efe6' : awn); }
   for (let k = 0; k < 5; k++) { const q = iso(x0 + .2 + k * .65, y0 + o.d - .1, z + 1.6 + Math.sin(k * 1.3) * .1); Cc(c, q[0], q[1], TW * .045, `hsl(${(k * 70 + 20) % 360},80%,70%)`); }   // 줄 등불
+  { const u = TW / 100, ink = Math.max(1.2, TW * .018); [[sx + .25, '#d8c39a'], [sx + .55, '#c9b07e']].forEach(([a, col]) => { const q = iso(a, sy + 1.68, z); blobs(c, [[q[0], q[1] - u * 9, u * 10], [q[0], q[1] - u * 17, u * 6]], col, ink); L(c, q[0] - u * 5, q[1] - u * 19, q[0] + u * 5, q[1] - u * 19, '#7a5a3a', u * 2); });   // 판매대 앞 곡식 자루
+    const bq = iso(sx + 1.75, sy + 1.68, z); E(c, bq[0], bq[1] - u * 3, u * 14 + ink, u * 7 + ink, OUT); E(c, bq[0], bq[1] - u * 3, u * 14, u * 7, '#b08655'); E(c, bq[0], bq[1] - u * 5, u * 11, u * 5, '#8a5a32'); [[-5, '#f08a5a'], [2, '#7fc06a'], [7, '#f2c230']].forEach(([d, col]) => Cc(c, bq[0] + d * u, bq[1] - u * 7, u * 3.6, col)); }   // 과일 바구니
+}
+// 나무통 (옆에서 본 둥근 통과 테 둘)
+function barrel(c, x, y, z, r, h, col) {
+  const b = iso(x, y, z), t = iso(x, y, z + h), rx = TW * r, ry = TH * r, ink = Math.max(1.2, TW * .018);
+  c.beginPath(); c.ellipse(b[0], b[1], rx, ry, 0, 0, Math.PI); c.lineTo(t[0] - rx, t[1]); c.ellipse(t[0], t[1], rx, ry, 0, Math.PI, 0, true); c.closePath();
+  const g = c.createLinearGradient(b[0] - rx, 0, b[0] + rx, 0); g.addColorStop(0, shade(col, 18)); g.addColorStop(1, shade(col, -30)); c.fillStyle = g; c.fill(); c.strokeStyle = OUT; c.lineWidth = ink; c.stroke();
+  [.22, .78].forEach(f => { const m = iso(x, y, z + h * f); c.beginPath(); c.ellipse(m[0], m[1], rx * 1.02, ry, 0, 0, Math.PI); c.strokeStyle = '#4a4248'; c.lineWidth = ink * 1.1; c.stroke(); });
+  E(c, t[0], t[1], rx, ry, shade(col, 26)); c.beginPath(); c.ellipse(t[0], t[1], rx, ry, 0, 0, 7); c.strokeStyle = OUT; c.lineWidth = ink; c.stroke();
+}
+// 나무 상자 (판자 줄)
+function crate(c, x, y, z, w, h) {
+  prism(c, x, y, w, w, z, h, '#d2a670', '#b4874f', '#946a3a');
+  faceL(c, x, x + w, y + w + .003, z + h * .48, z + h * .54, 'rgba(70,45,20,.45)'); faceR(c, x + w + .003, y, y + w, z + h * .48, z + h * .54, 'rgba(60,40,18,.45)');
+}
+// 다른 마을 소품: 산마을은 눈사람, 장작더미, 썰매, 모닥불. 화산은 불 화로, 광석 수레, 흑요석 돌기둥, 물통. 항구는 닻, 그물 걸이, 상자 더미, 작은 배
+function townProp(c, x, y, k) {
+  const q = iso(x + .5, y + .5, 0), u = TW / 100, ink = Math.max(1.2, TW * .018), p0 = INK; INK = Math.max(1.2, TW * .018);
+  E(c, q[0] + u * 4, q[1] + u * 3, u * 30, u * 12, 'rgba(0,0,0,.14)');
+  const loc = S.loc, night = phaseIndex() >= 2;
+  if (loc === 'mtn') {
+    if (k === 0) {   // 눈사람: 세 덩이, 숯 눈, 당근 코, 빨간 목도리, 나뭇가지 팔
+      const b1 = [q[0], q[1] - u * 14], b2 = [q[0], q[1] - u * 40], b3 = [q[0], q[1] - u * 60];
+      [[b1, 18], [b2, 13], [b3, 10]].forEach(([b, r]) => { Cc(c, b[0], b[1], u * r + ink, OUT); Cc(c, b[0], b[1], u * r, '#fbfdff'); Cc(c, b[0] + u * r * .3, b[1] + u * r * .25, u * r * .7, 'rgba(170,195,225,.35)'); });
+      L(c, b2[0] - u * 12, b2[1], b2[0] - u * 28, b2[1] - u * 12, '#6a4a30', u * 2.6); L(c, b2[0] + u * 12, b2[1], b2[0] + u * 27, b2[1] - u * 14, '#6a4a30', u * 2.6);
+      inkPoly(c, [[b2[0] - u * 11, b2[1] - u * 12], [b2[0] + u * 11, b2[1] - u * 12], [b2[0] + u * 10, b2[1] - u * 7], [b2[0] - u * 10, b2[1] - u * 7]], '#d8463a', ink * .7);
+      inkPoly(c, [[b2[0] + u * 4, b2[1] - u * 9], [b2[0] + u * 9, b2[1] + u * 6], [b2[0] + u * 2, b2[1] + u * 5]], '#d8463a', ink * .7);
+      Cc(c, b3[0] - u * 3.5, b3[1] - u * 2, u * 1.6, OUT); Cc(c, b3[0] + u * 3.5, b3[1] - u * 2, u * 1.6, OUT);
+      inkPoly(c, [[b3[0], b3[1] + u], [b3[0] + u * 9, b3[1] + u * 3], [b3[0], b3[1] + u * 4]], '#f08a2a', ink * .6);
+      for (let j = 0; j < 3; j++) Cc(c, b2[0], b2[1] - u * 2 + j * u * 6, u * 1.4, OUT);
+      inkPoly(c, [[b3[0] - u * 9, b3[1] - u * 7], [b3[0] + u * 9, b3[1] - u * 7], [b3[0] + u * 6, b3[1] - u * 20], [b3[0] - u * 6, b3[1] - u * 20]], '#3a3a48', ink * .7);
+    } else if (k === 1) {   // 장작더미와 도끼 꽂힌 그루터기
+      for (let r = 0; r < 3; r++) for (let j = 0; j < 4 - r; j++) { const p = iso(x + .2 + j * .17 + r * .085, y + .7, .14 + r * .25); Cc(c, p[0], p[1], u * 9 + ink, OUT); Cc(c, p[0], p[1], u * 9, '#b07a48'); Cc(c, p[0], p[1], u * 5.5, '#e6c08a'); Cc(c, p[0], p[1], u * 2, '#b07a48'); }
+      const tp = iso(x + .25, y + .7, .9); E(c, tp[0] + u * 18, tp[1] - u * 2, u * 26, u * 8, '#fbfdff');
+      prism(c, x + .62, y + .2, .22, .22, 0, .28, '#e6c08a', '#8a5a32', '#6d4626'); const a = iso(x + .73, y + .31, .3); L(c, a[0], a[1], a[0] + u * 12, a[1] - u * 22, '#8a5a32', u * 3); inkPoly(c, [[a[0] + u * 8, a[1] - u * 20], [a[0] + u * 20, a[1] - u * 24], [a[0] + u * 18, a[1] - u * 14]], '#b8c0c8', ink * .6);
+    } else if (k === 2) {   // 썰매와 자루
+      const p = [[.15, .35], [.85, .35], [.85, .75], [.15, .75]].map(([a, b]) => iso(x + a, y + b, .2)); P(c, p, '#b07a48');
+      [.38, .72].forEach(b => { const a1 = iso(x + .1, y + b, 0), a2 = iso(x + .9, y + b, 0); c.beginPath(); c.moveTo(a1[0], a1[1]); c.lineTo(a2[0], a2[1]); c.quadraticCurveTo(a2[0] + u * 10, a2[1] - u * 2, a2[0] + u * 6, a2[1] - u * 12); c.strokeStyle = OUT; c.lineWidth = u * 4.5; c.stroke(); c.strokeStyle = '#c9a060'; c.lineWidth = u * 2.2; c.stroke(); });
+      const sk = iso(x + .45, y + .55, .2); blobs(c, [[sk[0], sk[1] - u * 12, u * 13], [sk[0] + u * 6, sk[1] - u * 24, u * 8]], '#d8c39a', ink); L(c, sk[0] + u * 1, sk[1] - u * 30, sk[0] + u * 10, sk[1] - u * 30, '#7a5a3a', u * 2);
+      E(c, sk[0] + u * 18, sk[1] - u * 8, u * 12, u * 5, '#fbfdff');
+    } else {   // 모닥불: 돌 둘레, 장작, 불꽃과 따뜻한 빛
+      const f = .6 + .4 * Math.sin(tnow * 7 + x);
+      const g = c.createRadialGradient(q[0], q[1] - u * 8, 1, q[0], q[1] - u * 8, u * 50); g.addColorStop(0, `rgba(255,190,90,${.3 + .15 * f})`); g.addColorStop(1, 'rgba(255,150,60,0)'); Cc(c, q[0], q[1] - u * 8, u * 50, g);
+      for (let j = 0; j < 9; j++) { const a = j / 9 * Math.PI * 2; E(c, q[0] + Math.cos(a) * u * 20, q[1] + Math.sin(a) * u * 9, u * 6 + ink, u * 4.5 + ink, OUT); E(c, q[0] + Math.cos(a) * u * 20, q[1] + Math.sin(a) * u * 9, u * 6, u * 4.5, j % 2 ? '#a9a4a0' : '#c4bfba'); }
+      L(c, q[0] - u * 13, q[1] + u * 3, q[0] + u * 11, q[1] - u * 5, OUT, u * 7); L(c, q[0] - u * 13, q[1] + u * 3, q[0] + u * 11, q[1] - u * 5, '#8a5a32', u * 4.5); L(c, q[0] + u * 12, q[1] + u * 3, q[0] - u * 11, q[1] - u * 5, OUT, u * 7); L(c, q[0] + u * 12, q[1] + u * 3, q[0] - u * 11, q[1] - u * 5, '#a06a3a', u * 4.5);
+      const fl = (s2, col) => { c.beginPath(); c.moveTo(q[0] - u * 10 * s2, q[1] - u * 2); c.quadraticCurveTo(q[0] - u * 9 * s2, q[1] - u * 18 * s2, q[0] + Math.sin(tnow * 9) * u * 3, q[1] - u * (26 + 6 * f) * s2); c.quadraticCurveTo(q[0] + u * 9 * s2, q[1] - u * 16 * s2, q[0] + u * 10 * s2, q[1] - u * 2); c.closePath(); c.fillStyle = col; c.fill(); };
+      fl(1, '#f2762a'); fl(.65, '#ffc04a'); fl(.35, '#fff1b0'); smoke(c, x + .5, y + .5, .9, x, false);
+      if (night) GLOWS.push([q[0], q[1] - u * 10, TW * 1.6]);
+    }
+  } else if (loc === 'volcano') {
+    if (k === 0) {   // 돌 화로: 다리 셋 받침 위 붉은 불
+      const f = .6 + .4 * Math.sin(tnow * 6 + y);
+      prism(c, x + .3, y + .3, .4, .4, 0, .55, '#6e625c', '#5a4f4b', '#463d3a'); prism(c, x + .22, y + .22, .56, .56, .55, .16, '#8a7d76', '#6e625c', '#574d48');
+      const t = iso(x + .5, y + .5, .71); E(c, t[0], t[1], TW * .2, TH * .2, '#2a2220'); E(c, t[0], t[1], TW * .15, TH * .15, `rgb(255,${110 + 70 * f | 0},40)`);
+      for (let j = 0; j < 3; j++) { const ph = (tnow * .9 + j / 3) % 1; Cc(c, t[0] + Math.sin(ph * 9 + j) * u * 6, t[1] - ph * u * 40, u * (3 - ph * 2), `rgba(255,${150 + 80 * (1 - ph) | 0},60,${1 - ph})`); }
+      if (night) GLOWS.push([t[0], t[1], TW * 1.4]);
+    } else if (k === 1) {   // 금광석 실은 수레
+      prism(c, x + .15, y + .3, .7, .45, .14, .32, '#6a6e78', '#5a5e68', '#464a52');
+      [[.25, .78], [.72, .78]].forEach(([a, b]) => { const w = iso(x + a, y + b, .12); Cc(c, w[0], w[1], u * 8 + ink, OUT); Cc(c, w[0], w[1], u * 8, '#3e3a38'); Cc(c, w[0], w[1], u * 3, '#8a8480'); });
+      for (let j = 0; j < 6; j++) { const g = iso(x + .25 + (j % 3) * .2, y + .4 + (j > 2 ? .15 : 0), .5 + (j > 2 ? .04 : .08)); P(c, [[g[0] - u * 7, g[1]], [g[0] - u * 3, g[1] - u * 8], [g[0] + u * 5, g[1] - u * 7], [g[0] + u * 7, g[1]]], j % 2 ? '#f2c230' : '#e0a826'); }
+      const sp = iso(x + .4, y + .45, .62); Cc(c, sp[0], sp[1], u * 2.2 * (1 + Math.sin(tnow * 4)), '#fff6c0');
+    } else if (k === 2) {   // 흑요석 돌기둥: 반짝이는 검은 결정
+      [[0, 0, 1], [-.17, .12, .6], [.18, .1, .7]].forEach(([dx, dy, s2]) => { const b = iso(x + .5 + dx, y + .5 + dy, 0), h = u * 62 * s2, w = u * 10 * s2; inkPoly(c, [[b[0] - w, b[1]], [b[0] - w * .8, b[1] - h * .8], [b[0], b[1] - h], [b[0] + w * .9, b[1] - h * .75], [b[0] + w, b[1]]], '#2e2836', ink); inkPoly(c, [[b[0], b[1] - h], [b[0] + w * .9, b[1] - h * .75], [b[0] + w, b[1]], [b[0] + w * .1, b[1]]], '#4a4058', 0); L(c, b[0] - w * .5, b[1] - h * .7, b[0] - w * .4, b[1] - h * .3, 'rgba(200,170,255,.5)', u * 1.6); });
+      const g = c.createRadialGradient(q[0], q[1], 1, q[0], q[1], u * 26); g.addColorStop(0, 'rgba(255,120,50,.35)'); g.addColorStop(1, 'rgba(255,120,50,0)'); Cc(c, q[0], q[1], u * 26, g);
+    } else {   // 물통과 국자
+      barrel(c, x + .5, y + .5, 0, .2, .5, '#8a5a32'); const t = iso(x + .5, y + .5, .5); E(c, t[0], t[1], TW * .15, TH * .15, '#4a8ab8'); E(c, t[0] - u * 3, t[1] - u * 1, TW * .05, TH * .03, 'rgba(255,255,255,.6)');
+      L(c, t[0] + u * 4, t[1], t[0] + u * 18, t[1] - u * 22, '#6a4a30', u * 2.6);
+    }
+  } else {
+    if (k === 0) {   // 닻: 쇠 닻과 감긴 밧줄
+      const b = [q[0], q[1] - u * 6]; c.lineCap = 'round';
+      const st = (a1, b1, a2, b2, w) => { L(c, a1, b1, a2, b2, OUT, w + ink * 2); };
+      st(b[0], b[1], b[0], b[1] - u * 60, u * 6); c.beginPath(); c.arc(b[0], b[1] - u * 22, u * 22, .15 * Math.PI, .85 * Math.PI); c.strokeStyle = OUT; c.lineWidth = u * 6 + ink * 2; c.stroke(); st(b[0] - u * 14, b[1] - u * 50, b[0] + u * 14, b[1] - u * 50, u * 5);
+      L(c, b[0], b[1], b[0], b[1] - u * 60, '#5a6672', u * 6); c.beginPath(); c.arc(b[0], b[1] - u * 22, u * 22, .15 * Math.PI, .85 * Math.PI); c.strokeStyle = '#5a6672'; c.lineWidth = u * 6; c.stroke(); L(c, b[0] - u * 14, b[1] - u * 50, b[0] + u * 14, b[1] - u * 50, '#5a6672', u * 5);
+      Cc(c, b[0], b[1] - u * 64, u * 5 + ink, OUT); Cc(c, b[0], b[1] - u * 64, u * 5, '#7a8692'); Cc(c, b[0], b[1] - u * 64, u * 2, '#e8dcc6');
+      for (let j = 0; j < 3; j++) { c.beginPath(); c.ellipse(q[0] + u * 16, q[1] - j * u * 3, u * (12 - j * 2), u * (5 - j), 0, 0, 7); c.strokeStyle = OUT; c.lineWidth = u * 3.5; c.stroke(); c.strokeStyle = '#d8b878'; c.lineWidth = u * 2; c.stroke(); }
+    } else if (k === 1) {   // 그물 말리는 걸이
+      [.18, .82].forEach(a => { const p1 = iso(x + a, y + .5, 0), p2 = iso(x + a, y + .5, 1.1); L(c, p1[0], p1[1], p2[0], p2[1], OUT, u * 5); L(c, p1[0], p1[1], p2[0], p2[1], '#a87a4a', u * 3); });
+      const l = iso(x + .18, y + .5, 1.05), r = iso(x + .82, y + .5, 1.05); L(c, l[0], l[1], r[0], r[1], '#8a5a32', u * 3);
+      c.strokeStyle = 'rgba(90,110,120,.85)'; c.lineWidth = Math.max(1, u * 1.1); c.beginPath();
+      for (let j = 0; j <= 8; j++) { const t = j / 8, a = [l[0] + (r[0] - l[0]) * t, l[1] + (r[1] - l[1]) * t]; c.moveTo(a[0], a[1]); c.lineTo(a[0], a[1] + u * (34 + 8 * Math.sin(t * Math.PI))); }
+      for (let j = 1; j <= 4; j++) { c.moveTo(l[0], l[1] + j * u * 8); c.quadraticCurveTo((l[0] + r[0]) / 2, (l[1] + r[1]) / 2 + j * u * 8 + u * 8, r[0], r[1] + j * u * 8); }
+      c.stroke(); [[.3, .2], [.6, .3]].forEach(([t, d]) => { const f2 = [l[0] + (r[0] - l[0]) * t, l[1] + (r[1] - l[1]) * t + u * 30 * d * 2]; Cc(c, f2[0], f2[1], u * 4, ['#f0a040', '#e86a5a'][t > .5 ? 1 : 0]); });
+    } else if (k === 2) {   // 상자와 통 더미
+      crate(c, x + .12, y + .4, 0, .38, .36); crate(c, x + .5, y + .45, 0, .36, .34); crate(c, x + .28, y + .45, .36, .32, .3); barrel(c, x + .3, y + .2, 0, .15, .42, '#9a6a3a');
+    } else {   // 모래 위 작은 배
+      const pts = [[.05, .5], [.25, .3], [.85, .3], [.98, .5], [.85, .72], [.25, .72]].map(([a, b]) => iso(x + a, y + b, .28)), bot = [[.2, .45], [.8, .45], [.8, .58], [.2, .58]].map(([a, b]) => iso(x + a, y + b, 0));
+      inkPoly(c, [pts[0], pts[1], pts[2], pts[3], bot[2], bot[3]], '#3f7fb5', ink); inkPoly(c, [pts[0], pts[5], pts[4], pts[3], bot[2], bot[3]], '#2f6a9a', ink);
+      inkPoly(c, pts, '#c99a62', ink); inkPoly(c, [[.12, .5], [.27, .38], [.83, .38], [.92, .5], [.83, .64], [.27, .64]].map(([a, b]) => iso(x + a, y + b, .22)), '#8a5a32', ink * .7);
+      const s1 = iso(x + .55, y + .5, .3); L(c, s1[0] - u * 14, s1[1] - u * 2, s1[0] + u * 14, s1[1] + u * 2, '#e6c08a', u * 4); L(c, s1[0] - u * 8, s1[1] - u * 6, s1[0] + u * 30, s1[1] - u * 30, '#a87a4a', u * 2.6);
+    }
+  }
+  INK = p0;
 }
 function townHouse(c, o, T, sign) {
   const x = o.gx, y = o.gy, h = 1.5;
@@ -5095,6 +5249,7 @@ function drawTown(c, dt) {
     if (perkOn(S.loc)) { const g = .5 + .3 * Math.sin(tnow * 3); Cc(c, m[0], m[1] - u * 92, u * 6, `rgba(255,226,122,${g})`); }
     label(c, '토벌 길', m[0], m[1] + TH * .2, Math.max(11, TW * .16), '#f6ecdd', 'rgba(20,14,9,.75)'); }]); }
   { const o = townObj('tcave'); list.push([o.gx + o.gy + o.w + o.d - 1, () => { const g = TOWN_GEM[S.loc]; caveMouth(c, o.gx + .5, o.gy + .5, S.loc, g); const q = iso(o.gx + 1, o.gy + 1, 0); emo(c, 'ic_o_' + g, q[0], q[1] - TW * .95, TW * .22); label(c, '보석 동굴', q[0], q[1] + TH * .5, Math.max(11, TW * .16), '#f6ecdd', 'rgba(20,14,9,.75)'); }]); }
+  TOWN_PROPS.forEach(([x, y], k) => list.push([x + y + 1, () => townProp(c, x, y, k)]));
   [[8, 9], [16, 9]].forEach(([x, y]) => list.push([x + y - .5, () => lampAt(c, x, y, phase >= 2, 0)]));   // 큰길 가로등 둘 (밤에 켜짐)
   list.push([hero.x + hero.y + 1.02, () => { const p = iso(hero.x + .5, hero.y + .5, 0); person(c, p[0], p[1], TW / 44, '#3d6fa8', true, 0, false); }]);
   list.sort((a, b) => a[0] - b[0]).forEach(([, f]) => f());
