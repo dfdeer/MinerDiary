@@ -842,7 +842,7 @@ function showNews() {
   openSheet(ico('ic_note') + '소식', `<div class="rows">${wt(wxNow(), '오늘')}${wt(rollWx(S.day + 1), '내일')}</div>` + (L.length ? `<div class="rows" style="margin-top:10px">${L.map(evLine).join('')}</div>` : ''));
 }
 // 숲에 들어갈 때 운석 자리 (본 숲, 열린 구역, 입구에서 떨어진 풀밭)
-function placeMeteor() {
+function placeMeteor(relax) {
   const e = evActive('meteor'), f = S.forest; if (!e || e.dug || f.grove || f.road) return;
   if (e.x === null) {
     // 들머리에서 걸어갈 수 있는 풀밭만 (나무에 둘러싸인 곳 말고)
@@ -853,9 +853,9 @@ function placeMeteor() {
     const keep = []; for (let y = 0; y < FH; y++) for (let x = 0; x < FW; x++) if ('voxz'.includes(f.t[fI(x, y)])) keep.push([x, y]);   // 동굴 입구, 곁가지 숲 입구, 들머리
     const fits = (x, y) => { const z = z0(x); if (x < zx0(z) + 3 || x + n - 1 > zx1(z) - 3 || y < 3 || y + n - 1 > FH - 4) return false;   // 구역 경계와 숲 가장자리에서 3칸 안쪽
       for (let dy = 0; dy < n; dy++) for (let dx = 0; dx < n; dx++) { const a = x + dx, b = y + dy; if (wall.has(fI(a, b)) || !'gtsk'.includes(f.t[fI(a, b)])) return false; }
-      const [cx, cy] = [x + (n - 1) / 2, y + (n - 1) / 2]; return keep.every(([u, v]) => Math.hypot(u - cx, v - cy) > 3 + n / 2 + (METEOR[e.size || 's'].r || 0)); };
-    const c = []; for (let y = 2; y < FH - 2; y++) for (let x = 2; x < FW - 2; x++) { const z = fZone(x); if (f.t[fI(x, y)] === 'g' && reach.has(fI(x, y)) && fits(x, y) && (z === 0 || (S.forestOpen || {})[z]) && Math.hypot(x - f.ex, y - f.ey) > 9 + n && Math.hypot(x - (f.ex - 5), y - (f.ey - 3)) > 3 + n) c.push([x, y]); }
-    if (!c.length) { const sm = { b: 'm', m: 's' }[e.size || 's']; if (sm) { e.size = sm; placeMeteor(); } return; }   // 큰 운석이 들어갈 자리가 없으면 한 단계 작게 (알렸는데 없는 일이 없게)
+      const [cx, cy] = [x + (n - 1) / 2, y + (n - 1) / 2]; return keep.every(([u, v]) => Math.hypot(u - cx, v - cy) > 3 + n / 2 + (relax ? 0 : METEOR[e.size || 's'].r || 0)); };
+    const c = []; for (let y = 2; y < FH - 2; y++) for (let x = 2; x < FW - 2; x++) { const z = fZone(x); if (f.t[fI(x, y)] === 'g' && reach.has(fI(x, y)) && fits(x, y) && (z === 0 || (S.forestOpen || {})[z]) && Math.hypot(x - f.ex, y - f.ey) > (relax ? 6 : 9) + n && Math.hypot(x - (f.ex - 5), y - (f.ey - 3)) > 3 + n) c.push([x, y]); }
+    if (!c.length) { if (!relax) { placeMeteor(true); return; } const sm = { b: 'm', m: 's' }[e.size || 's']; if (sm) { e.size = sm; placeMeteor(); } return; }   // 자리가 없으면 거리를 조금 줄여 다시 찾고, 그래도 없으면 한 단계 작게 (알렸는데 없는 일이 없게)
     [e.x, e.y] = c[rnd(c.length)];
     meteorImpact(f, e);
   }
