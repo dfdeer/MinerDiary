@@ -957,6 +957,28 @@ const shot = process.argv[2];
     ok(r.props.mtn && r.props.volcano && r.props.port, '다른 마을 빈 터의 소품 넷은 마을마다 다르게 그려지고 지나갈 수 없음');
     ok(r.planter >= 4 && r.pl > 800 && r.museum > 20000, `광장 꽃 화분 ${r.planter}개와 새 박물관 그림 (${r.pl}, ${r.museum})`);
   }
+  // 광산 안과 사냥터 꾸미기 (기획 116번): 좁은 굴 버팀목, 벽 등불, 바닥 소품, 사냥터 마을별 장식, 바위 모양 셋
+  {
+    const r = await page.evaluate(() => {
+      const ink = f => { const t = document.createElement('canvas'); t.width = 320; t.height = 320; const c = t.getContext('2d'); f(c); const d = c.getImageData(0, 0, 320, 320).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; };
+      const at = (x, y) => { const o0 = iso(x, y, 0); return c => c.translate(160 - o0[0], 220 - o0[1]); };
+      const solidY = (x, y) => x !== 10;   // x=10 세로 굴: 양옆이 벽
+      let beam = 0, prop = 0;
+      for (let y = 0; y < 400 && !beam; y++) if (H32(10 * 29 + y * 31 + 3 * 13) < .22) beam = ink(c => { at(10.5, y + .5)(c); mineProp(c, 10, y, 3, 'dirt', solidY); });
+      for (let y = 0; y < 400 && !prop; y++) if (H32(10 * 29 + y * 31 + 3 * 13) > .965) prop = ink(c => { at(10.5, y + .5)(c); mineProp(c, 10, y, 3, 'dirt', () => false); });
+      const lamp = ink(c => { at(5.5, 5.5)(c); wallLantern(c, 5, 5, 1.05); });
+      const deco = {}; ['home', 'mtn', 'volcano', 'port'].forEach(k => { deco[k] = [.1, .5, .9].every(h => ink(c => { at(5.5, 5.5)(c); huntDeco(c, 5, 5, k, h); }) > 150); });
+      const rk = [[2, 3], [7, 1], [4, 9], [11, 5], [13, 2], [3, 14], [9, 9], [6, 12]].map(([x, y]) => H32(x * 13 + y * 7 + 1) * 3 | 0);
+      return { beam, prop, lamp, deco, shapes: new Set(rk).size };
+    });
+    ok(r.beam > 300 && r.prop > 150 && r.lamp > 300, `광산 좁은 굴 버팀목과 바닥 소품과 벽 등불 그림 (${r.beam}, ${r.prop}, ${r.lamp})`);
+    ok(r.deco.home && r.deco.mtn && r.deco.volcano && r.deco.port && r.shapes >= 2, '사냥터 장식은 마을마다 그려지고 바위 모양은 여러 가지');
+  }
+  {
+    const rail = await page.evaluate(() => { const r0 = S.rail; S.rail = 0; const t = {}; Object.keys(TOWNS).forEach(k => t[k] = 1); const sv = S.visited; S.visited = { ...sv, ...t }; const back = S.loc; S.loc = 'home'; showWorld(); S.visited = sv; S.loc = back; S.rail = r0; const b = document.querySelector('#sheet [data-a="rail"]'); if (!b) return null; const row = b.closest('.rowi'); return [...row.querySelectorAll('.nd')].every(e => e.getClientRects().length === 1) && row.getBoundingClientRect().height < 90; });
+    ok(rail !== false, `지도의 광차 철길 줄은 재료와 값이 한 줄 (${rail})`);
+    await page.evaluate(() => showWorld());
+  }
   ok(await page.locator('#sheet [data-a="walk"][data-o="port"]').count() === 1 && await page.locator('#sheet [data-a="walk"][data-o="volcano"]').count() === 1, '화산 기슭 마을에 가 보면 항구 마을도 지도에 생김');
   await page.evaluate(() => { S.carry = { crystalGem: 2 }; S.visited.port = 1; showWorld(); });
   await page.click('#sheet [data-a="travel"][data-o="port"]');
