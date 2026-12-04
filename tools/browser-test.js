@@ -942,6 +942,21 @@ const shot = process.argv[2];
     ok(w.curve === w.walls && w.towers >= 4 && w.near === 0, `성벽 ${w.walls}칸 모두 곡선 띠로 이어지고 둥근 탑 ${w.towers}개는 3칸 넘게 떨어짐`);
     ok(w.diff > 2000, `다른 마을 여관은 마을마다 다른 벽과 지붕 색 (${w.diff})`);
   }
+  // 밋밋한 시설 꾸미기 (기획 115번): 다른 마을 소품 넷은 지나갈 수 없고 그려짐, 광장 꽃 화분, 박물관과 상인 수레와 허수아비가 더 풍성
+  {
+    const r = await page.evaluate(() => {
+      const ink = f => { const t = document.createElement('canvas'); t.width = 320; t.height = 320; const c = t.getContext('2d'); f(c); const d = c.getImageData(0, 0, 320, 320).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) n++; return n; };
+      const at = (x, y) => { const o0 = iso(x, y, 0); return c => c.translate(160 - o0[0], 220 - o0[1]); };
+      const back = S.loc, props = {};
+      ['mtn', 'volcano', 'port'].forEach(t => { S.loc = t; props[t] = TOWN_PROPS.every(([x, y]) => townBlocked(x, y)) && TOWN_PROPS.every(([x, y], k) => ink(c => { at(x + .5, y + .5)(c); townProp(c, x, y, k); }) > 300); });
+      S.loc = back;
+      const planter = PROPS.filter(p => p[2] === 'planter').length, pl = ink(c => { at(20.5, 10.5)(c); propAt(c, 20, 10, 'planter', false); });
+      const mus = OBJ.find(o => o.id === 'museum'), museum = ink(c => { at(mus.gx + 2, mus.gy + 2)(c); drawBuilding(c, { ...mus, grow: 1, done: true }, false); });
+      return { props, planter, pl, museum };
+    });
+    ok(r.props.mtn && r.props.volcano && r.props.port, '다른 마을 빈 터의 소품 넷은 마을마다 다르게 그려지고 지나갈 수 없음');
+    ok(r.planter >= 4 && r.pl > 800 && r.museum > 20000, `광장 꽃 화분 ${r.planter}개와 새 박물관 그림 (${r.pl}, ${r.museum})`);
+  }
   ok(await page.locator('#sheet [data-a="walk"][data-o="port"]').count() === 1 && await page.locator('#sheet [data-a="walk"][data-o="volcano"]').count() === 1, '화산 기슭 마을에 가 보면 항구 마을도 지도에 생김');
   await page.evaluate(() => { S.carry = { crystalGem: 2 }; S.visited.port = 1; showWorld(); });
   await page.click('#sheet [data-a="travel"][data-o="port"]');
